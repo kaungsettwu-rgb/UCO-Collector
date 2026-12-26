@@ -1,0 +1,3227 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>UCO Collector</title>
+  <style>
+    :root {
+      --bg-outer: #0f172a;
+      --card-bg: rgba(255, 252, 245, 0.96);
+      --ink: #1e293b;
+      --ink-muted: #64748b;
+      --gold: #d97706;
+      --gold-light: #fef3c7;
+      --emerald: #059669;
+      --emerald-light: #d1fae5;
+      --sky: #0284c7;
+      --rose: #e11d48;
+      --border: rgba(30, 41, 59, 0.14);
+      --hud-bg: rgba(15, 23, 42, 0.84);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--bg-outer);
+      color: var(--ink);
+      font-family: "Myanmar Text", "Noto Sans Myanmar", "Padauk", system-ui, -apple-system, sans-serif;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 1120px;
+      overflow: hidden;
+      background: #e8e2d0;
+    }
+
+    @media (min-width: 1140px) {
+      .game-shell {
+        height: min(94vh, 820px);
+        border-radius: 20px;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+        border: 2px solid rgba(255, 255, 255, 0.14);
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* HUD */
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--hud-bg);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-pill.gold { color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
+    .hud-pill.emerald { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.4); }
+    .hud-pill.warn { color: #fda4af; border-color: rgba(251, 113, 133, 0.65); }
+
+    .tank-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tank-bar {
+      width: 68px;
+      height: 10px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .tank-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      transition: width 0.15s ease;
+    }
+
+    .tank-fill.full {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: var(--hud-bg);
+      color: #f8fafc;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    .icon-btn:active { transform: scale(0.92); }
+
+    /* Crew quick switch strip */
+    .crew-strip {
+      position: absolute;
+      bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+      left: calc(14px + env(safe-area-inset-left, 0px));
+      display: flex;
+      gap: 6px;
+      z-index: 12;
+      pointer-events: auto;
+    }
+    @media (min-width: 720px) {
+      .crew-strip {
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        left: 140px;
+      }
+    }
+
+    .crew-btn {
+      width: 44px;
+      height: 44px;
+      padding: 2px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.72);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+    }
+    .crew-btn.active {
+      border-color: #fbbf24;
+      background: rgba(217, 119, 6, 0.35);
+      transform: translateY(-3px) scale(1.06);
+      box-shadow: 0 6px 16px rgba(251, 191, 36, 0.45);
+    }
+    .crew-btn svg { width: 100%; height: 100%; display: block; }
+
+    /* Virtual Joystick (Mobile-friendly) */
+    .joystick-zone {
+      position: absolute;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: calc(14px + env(safe-area-inset-left, 0px));
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.28);
+      border: 2px solid rgba(255, 255, 255, 0.42);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      touch-action: none;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .joystick-knob {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fef3c7, #f59e0b);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+      transition: transform 0.05s linear;
+    }
+    .joystick-zone::after {
+      content: '';
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+    }
+
+    /* Action / Horn button bottom right */
+    .controls-right {
+      position: absolute;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      right: calc(14px + env(safe-area-inset-right, 0px));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      z-index: 12;
+    }
+
+    .action-btn {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: var(--hud-bg);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .action-btn:active { transform: scale(0.94); }
+
+    .depot-hint {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(5, 150, 105, 0.92);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    .depot-hint.show { opacity: 1; }
+
+    .issue-banner {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(225, 29, 72, 0.94);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      z-index: 14;
+      white-space: nowrap;
+    }
+    .issue-banner.show { opacity: 1; }
+
+    .repair-btn {
+      display: none;
+      height: 50px;
+      padding: 0 18px;
+      border-radius: 16px;
+      border: 2px solid #fef08a;
+      background: linear-gradient(135deg, #e11d48 0%, #d97706 100%);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(225, 29, 72, 0.55);
+      animation: pulseRepair 0.7s infinite alternate;
+    }
+    .repair-btn.show { display: inline-flex; align-items: center; gap: 6px; }
+    .repair-btn:active { transform: scale(0.92); }
+    @keyframes pulseRepair {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* Modals */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 30;
+      overflow-y: auto;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 580px;
+      max-height: 94vh;
+      overflow-y: auto;
+      background: var(--card-bg);
+      color: var(--ink);
+      border-radius: 22px;
+      padding: 20px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .modal-header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--gold-light);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal h1 {
+      font-size: 22px;
+      line-height: 1.35;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      margin: 12px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Character Selection Grid */
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 520px) {
+      .char-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .char-card {
+      background: #ffffff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .char-card:hover {
+      border-color: #f59e0b;
+      transform: translateY(-2px);
+    }
+
+    .char-card.selected {
+      border-color: var(--gold);
+      background: #fffbeb;
+      box-shadow: 0 6px 16px rgba(217, 119, 6, 0.22);
+    }
+
+    .char-avatar {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 6px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .char-avatar svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .char-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+
+    .char-role {
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+      margin-top: 2px;
+    }
+
+    .char-perk {
+      margin-top: 5px;
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    /* Level Picker */
+    .level-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #ffffff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+    .lvl-step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lvl-step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .lvl-step-btn:active:not(:disabled) { transform: scale(0.92); }
+    .lvl-center {
+      text-align: center;
+      flex: 1;
+    }
+    .lvl-main {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .lvl-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+    .lvl-diff {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+    .lvl-diff.easy { background: #dcfce7; color: #166534; }
+    .lvl-diff.med { background: #fef3c7; color: #92400e; }
+    .lvl-diff.hard { background: #ffedd5; color: #9a3412; }
+    .lvl-diff.master { background: #ffe4e6; color: #9f1239; }
+
+    /* Vehicle Selection */
+    .vehicle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .vehicle-card {
+      background: #ffffff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .vehicle-card:hover {
+      border-color: var(--sky);
+    }
+
+    .vehicle-card.selected {
+      border-color: var(--emerald);
+      background: #ecfdf5;
+      box-shadow: 0 6px 16px rgba(5, 150, 105, 0.2);
+    }
+
+    .v-icon {
+      font-size: 28px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .v-info {
+      text-align: left;
+    }
+
+    .v-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .v-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    .start-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
+      color: #fff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(217, 119, 6, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .start-btn:hover { filter: brightness(1.06); }
+    .start-btn:active { transform: scale(0.98); }
+
+    .secondary-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      color: #334155;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hint-text {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .result-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .result-label {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .result-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-box.gold .result-val { color: var(--gold); }
+    .result-box.emerald .result-val { color: var(--emerald); }
+
+    #shopOverlay { z-index: 45; }
+    .shop-toast {
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: #d1fae5;
+      color: #065f46;
+      margin-bottom: 10px;
+      display: none;
+    }
+    .shop-toast.show { display: block; }
+    .shop-preview {
+      width: 100%;
+      height: 68px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .shop-preview svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .shop-preview.outfit-prev {
+      height: 82px;
+      background: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
+    }
+
+    /* Credit Wallet & Shop */
+    .wallet-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1.5px solid #f59e0b;
+      border-radius: 14px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+    }
+    .wallet-amount {
+      font-size: 14px;
+      font-weight: 800;
+      color: #92400e;
+      font-variant-numeric: tabular-nums;
+    }
+    .shop-open-btn {
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #0f172a;
+      color: #fde68a;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .shop-open-btn:active { transform: scale(0.95); }
+
+    .shop-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .shop-tab {
+      padding: 9px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .shop-tab.active {
+      border-color: var(--gold);
+      background: #fffbeb;
+      color: #92400e;
+    }
+    .shop-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    @media (min-width: 480px) {
+      .shop-list { grid-template-columns: repeat(2, 1fr); }
+    }
+    .shop-item {
+      background: #ffffff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .shop-item.equipped {
+      border-color: var(--emerald);
+      background: #ecfdf5;
+    }
+    .shop-item-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .shop-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      background: #f1f5f9;
+      flex-shrink: 0;
+    }
+    .shop-title { font-size: 13px; font-weight: 700; color: #0f172a; }
+    .shop-desc { font-size: 11px; color: var(--ink-muted); }
+    .shop-buy-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #d97706;
+      color: #fff;
+    }
+    .shop-buy-btn.use { background: #0284c7; }
+    .shop-buy-btn.equipped { background: #059669; cursor: default; }
+    .shop-buy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    @media (max-width: 520px) {
+      .hud-top { top: calc(6px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px; gap: 4px; }
+      .hud-pill { padding: 4px 8px; font-size: 11.5px; }
+      .tank-bar { width: 40px; }
+      .icon-btn { width: 34px; height: 34px; font-size: 14px; }
+      .crew-btn { width: 40px; height: 40px; }
+      .action-btn { height: 46px; padding: 0 16px; font-size: 14px; border-radius: 16px; }
+      .joystick-zone { width: 108px; height: 108px; }
+      .modal { padding: 16px 14px; border-radius: 18px; }
+      .modal h1 { font-size: 19px; }
+      .char-avatar { width: 52px; height: 52px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="game-shell" id="gameShell">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Top HUD -->
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="hud-pill" id="levelPill">🏁 Lv.<span id="levelVal">1</span> (<span id="goalVal">0/70L</span>)</div>
+          <div class="hud-pill gold">💰 <span id="cashVal">0</span> ကျပ်</div>
+          <div class="hud-pill emerald">
+            <div class="tank-wrap">
+              <span>🛢️</span>
+              <div class="tank-bar"><div class="tank-fill" id="tankFill"></div></div>
+              <span id="tankVal">0/200L</span>
+            </div>
+          </div>
+          <div class="hud-pill" id="hpPill">🔧 <span id="hpVal">100</span>%</div>
+          <div class="hud-pill" id="timerPill">⏱️ <span id="timerVal">3:00</span></div>
+        </div>
+        <div class="hud-right">
+          <button class="icon-btn" id="hudShopBtn" type="button" title="ဆိုင် (ယာဉ်/အင်္ကျီ)">🛒</button>
+          <button class="icon-btn" id="switchVehicleBtn" type="button" title="ယာဉ်ပြောင်းရန်">🚚</button>
+          <button class="icon-btn" id="pauseBtn" type="button" title="ခေတ္တရပ် (P)">⏸️</button>
+          <button class="icon-btn" id="muteBtn" type="button" title="အသံဖွင့်/ပိတ်">🔊</button>
+        </div>
+      </div>
+
+      <div class="depot-hint" id="depotHint">🛢️ တိုင်ကီပြည့်ပြီ! ဆီစုဆောင်းရေးဂိုဒေါင် (♻️) သို့ သွားချပါ</div>
+      <div class="issue-banner" id="issueBanner">⚠️ ဘီးပေါက်နေပြီ! ပြင်ဆင်ပါ</div>
+
+      <!-- Quick character switcher while playing -->
+      <div class="crew-strip" id="crewStrip" title="ဇာတ်ကောင် ပြောင်းရန်"></div>
+
+      <!-- Mobile Virtual Joystick -->
+      <div class="joystick-zone" id="joystickZone" aria-label="လက်မဖြင့် မောင်းနှင်ရန်">
+        <div class="joystick-knob" id="joystickKnob"></div>
+      </div>
+
+      <!-- Right Action Buttons -->
+      <div class="controls-right">
+        <button class="repair-btn" id="repairBtn" type="button">🔧 ပြင်မယ် (3)</button>
+        <button class="action-btn" id="hornBtn" type="button">📢 ဟွန်း</button>
+      </div>
+
+      <!-- Start Modal -->
+      <div class="overlay" id="startOverlay">
+        <div class="modal">
+          <div class="modal-header">
+            <div class="tag">🗺️ UCO Collector</div>
+            <h1>UCO Collector</h1>
+            <p class="subtitle">၃ မိနစ်အတွင်း ရန်ကုန်မြို့ စားသောက်ဆိုင်တွေက ဆီဟောင်းတွေ လိုက်ကောက်ပြီး ဂိုဒေါင်မှာ ရောင်းချပါ! ချိုင့်ခွက်၊ သံချွန် (ဘီးပေါက်)၊ လမ်းပြင်အတားအဆီးနဲ့ ဘတ်စ်ကားတွေကို ရှောင်တိမ်းပါ။</p>
+          </div>
+
+          <div class="wallet-bar">
+            <div class="wallet-amount">💳 ငွေပမာဏ: <span id="startWalletVal">0</span> ကျပ်</div>
+            <button type="button" class="shop-open-btn" id="startShopBtn">🛒 ဆိုင်ဖွင့်မယ် (ကား/ဆိုင်ကယ်/အင်္ကျီ)</button>
+          </div>
+
+          <div class="section-title">👤 ဇာတ်ကောင် ရွေးချယ်ပါ (၄ မျိုး)</div>
+          <div class="char-grid" id="charGrid"></div>
+
+          <div class="section-title">🚚 ယာဉ် ရွေးချယ်ပါ (၂ မျိုး)</div>
+          <div class="vehicle-grid" id="vehicleGrid">
+            <button type="button" class="vehicle-card selected" data-vehicle="truck" id="vTruckBtn">
+              <div class="v-icon">🚚</div>
+              <div class="v-info">
+                <div class="v-name">လိုက်ထရပ်ကား</div>
+                <div class="v-meta">ဆီဆံ့ 200L · တည်ငြိမ် · ဟွန်းသံကျယ်</div>
+              </div>
+            </button>
+            <button type="button" class="vehicle-card" data-vehicle="bike" id="vBikeBtn">
+              <div class="v-icon">🚲</div>
+              <div class="v-info">
+                <div class="v-name">စက်ဘီး</div>
+                <div class="v-meta">ဆီဆံ့ 90L · အရမ်းမြန် · ကွေ့ဝိုက်လွယ်</div>
+              </div>
+            </button>
+          </div>
+
+          <div class="section-title">🏁 အခန်း ရွေးချယ်ပါ (Level 1 - 30)</div>
+          <div class="level-bar">
+            <button type="button" class="lvl-step-btn" id="lvlPrevBtn" aria-label="အခန်းရှေ့">◀</button>
+            <div class="lvl-center">
+              <div class="lvl-main">အခန်း <span id="pickLvlNum">1</span> / 30 <span class="lvl-diff easy" id="pickLvlDiff">အလွယ်</span></div>
+              <div class="lvl-sub" id="pickLvlMeta">ရည်မှန်းချက် 70L · ဘတ်စ်ကား 1 စီး · အတားအဆီး 0</div>
+            </div>
+            <button type="button" class="lvl-step-btn" id="lvlNextBtn" aria-label="အခန်းနောက်">▶</button>
+          </div>
+
+          <button class="start-btn" id="startBtn" type="button">🚀 အခန်း <span id="startBtnLvl">1</span> စတင်မယ်!</button>
+          <div class="hint-text">
+            ဖုန်းဖြင့် ကစားပါက ဘယ်ဘက်အောက်ခြေ Joystick ဖြင့်ဖြစ်စေ၊ မြေပုံပေါ် လက်ဖြင့်ထောက်၍ဖြစ်စေ မောင်းနှင်နိုင်ပါသည်။ (ကွန်ပျူတာ: ↑ ↓ ← → / WASD)
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Modal -->
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="modal" style="max-width: 380px; text-align: center;">
+          <div class="tag">⏸️ ခေတ္တရပ်ထားသည်</div>
+          <h1>ခဏနားနေပါတယ်</h1>
+          <p class="subtitle">အဆင်သင့်ဖြစ်ပြီဆိုရင် ဆက်လက်ဆီကောက်နိုင်ပါပြီ။</p>
+          <button class="start-btn" id="resumeBtn" type="button">ဆက်ကစားမယ်</button>
+          <button class="secondary-btn" id="backMenuBtn" type="button">ဇာတ်ကောင်/ယာဉ် ပြန်ရွေးမယ်</button>
+        </div>
+      </div>
+
+      <!-- Shop Modal -->
+      <div class="overlay hidden" id="shopOverlay">
+        <div class="modal">
+          <div class="modal-header">
+            <div class="tag">🛒 ငွေပမာဏ ဆိုင်ခန်း</div>
+            <h1>ယာဉ် & အင်္ကျီ ဝယ်ယူရန်</h1>
+            <p class="subtitle">ဂိုဒေါင်ပို့လို့ရတဲ့ ပိုက်ဆံအမှတ်တွေနဲ့ ပြိုင်ကား၊ BMW စက်ဘီး၊ ဆိုင်ကယ်နဲ့ အင်္ကျီတွေ ဝယ်သုံးနိုင်ပါတယ်။</p>
+          </div>
+          <div class="wallet-bar">
+            <div class="wallet-amount">💳 လက်ကျန် ငွေပမာဏ: <span id="shopWalletVal">0</span> ကျပ်</div>
+          </div>
+          <div class="shop-toast" id="shopToast"></div>
+          <div class="shop-tabs">
+            <button type="button" class="shop-tab active" id="tabVehiclesBtn">🚗 ကား/ဆိုင်ကယ်/စက်ဘီး</button>
+            <button type="button" class="shop-tab" id="tabOutfitsBtn">👕 အင်္ကျီများ</button>
+          </div>
+          <div class="shop-list" id="shopList"></div>
+          <button class="secondary-btn" id="closeShopBtn" type="button">← ပြန်ထွက်မယ်</button>
+        </div>
+      </div>
+
+      <!-- Result Modal -->
+      <div class="overlay hidden" id="resultOverlay">
+        <div class="modal" style="max-width: 440px;">
+          <div class="modal-header">
+            <div class="tag">🏁 တစ်ရက်တာ ဆီကောက်ပြီးဆုံး</div>
+            <h1 id="resultTitle">တော်လိုက်တာ!</h1>
+            <p class="subtitle" id="resultSubtitle">ရန်ကုန်မြို့က စားသောက်ဆိုင်တွေဆီက ဆီဟောင်းတွေ စုဆောင်းနိုင်ခဲ့ပါတယ်။</p>
+          </div>
+          <div class="result-grid">
+            <div class="result-box gold">
+              <div class="result-label">ရရှိငွေ</div>
+              <div class="result-val" id="resCash">0 ကျပ်</div>
+            </div>
+            <div class="result-box emerald">
+              <div class="result-label">စုဆောင်းဆီပမာဏ</div>
+              <div class="result-val" id="resLiters">0 L</div>
+            </div>
+            <div class="result-box">
+              <div class="result-label">ကောက်ခဲ့သည့်ဆိုင်</div>
+              <div class="result-val" id="resStops">0 ဆိုင်</div>
+            </div>
+            <div class="result-box">
+              <div class="result-label">အမြင့်ဆုံး စံချိန်</div>
+              <div class="result-val" id="resBest">0 ကျပ်</div>
+            </div>
+          </div>
+          <button class="start-btn" id="nextLevelBtn" type="button" style="display:none; background: linear-gradient(135deg, #059669 0%, #0d9488 100%);">➡️ နောက်အခန်း သွားမယ်</button>
+          <button class="start-btn" id="replayBtn" type="button">🔄 ဒီအခန်း ပြန်ကစားမယ်</button>
+          <button class="secondary-btn" id="resultShopBtn" type="button" style="background:#fffbeb; border-color:#f59e0b; color:#92400e;">🛒 ဆိုင်မှာ ယာဉ်/အင်္ကျီ ဝယ်မယ်</button>
+          <button class="secondary-btn" id="changeSetupBtn" type="button">👤 ဇာတ်ကောင်/ယာဉ် ပြောင်းမယ်</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Characters requested by user ---
+      const CHARACTERS = [
+        {
+          id: 'tun',
+          name: 'ကိုအော်စတင်',
+          role: 'ဝဝ ဆံပင်ထုံးကြီး',
+          perk: 'ဆီဆံ့ +25%',
+          capMul: 1.25,
+          speedMul: 0.94,
+          collectMul: 1.0,
+          bonusMul: 1.0,
+          wobble: 0,
+          skin: '#f1c27d',
+          shirt: '#0284c7',
+          svg: `
+            <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+              <rect width="80" height="80" rx="16" fill="#e0f2fe"/>
+              <!-- Hair bun -->
+              <circle cx="40" cy="14" r="9" fill="#1e293b"/>
+              <path d="M23 31 C23 19 57 19 57 31 L55 34 L25 34 Z" fill="#1e293b"/>
+              <!-- Chubby shoulders & shirt -->
+              <ellipse cx="40" cy="70" rx="28" ry="18" fill="#0284c7"/>
+              <rect x="33" y="48" width="14" height="10" rx="4" fill="#d9a15b"/>
+              <!-- Chubby face -->
+              <ellipse cx="40" cy="39" rx="17" ry="15" fill="#f1c27d"/>
+              <!-- Rosy cheeks -->
+              <circle cx="29" cy="42" r="3.5" fill="#fb7185" opacity="0.45"/>
+              <circle cx="51" cy="42" r="3.5" fill="#fb7185" opacity="0.45"/>
+              <!-- Eyes & happy mustache -->
+              <circle cx="34" cy="37" r="2.2" fill="#0f172a"/>
+              <circle cx="46" cy="37" r="2.2" fill="#0f172a"/>
+              <path d="M33 44 Q40 41 47 44" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+              <path d="M35 47 Q40 51 45 47" stroke="#7c2d12" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+              <!-- Shirt collar -->
+              <path d="M28 57 L40 65 L52 57" stroke="#bae6fd" stroke-width="2.5" fill="none"/>
+            </svg>`
+        },
+        {
+          id: 'moo',
+          name: 'သန့်စင်သူ',
+          role: 'ပုပုပိန်ပိန်',
+          perk: 'ဆီအပို +30%',
+          capMul: 1.0,
+          speedMul: 0.96,
+          collectMul: 1.05,
+          bonusMul: 1.3,
+          wobble: 1,
+          skin: '#e0ac69',
+          shirt: '#e11d48',
+          svg: `
+            <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+              <rect width="80" height="80" rx="16" fill="#ffe4e6"/>
+              <!-- Dizzy swirl -->
+              <text x="58" y="20" font-size="13" fill="#e11d48">~</text>
+              <text x="14" y="24" font-size="11" fill="#be123c">*</text>
+              <!-- Thin body -->
+              <ellipse cx="40" cy="70" rx="19" ry="16" fill="#e11d48"/>
+              <rect x="35" y="50" width="10" height="10" rx="3" fill="#c68e4d"/>
+              <!-- Thin tilted head -->
+              <g transform="rotate(-7 40 38)">
+                <ellipse cx="40" cy="39" rx="12.5" ry="14.5" fill="#e0ac69"/>
+                <!-- Hair messy -->
+                <path d="M27 32 Q32 20 42 23 Q51 20 53 33" fill="#1e293b"/>
+                <!-- Tipsy rosy cheeks -->
+                <circle cx="32" cy="42" r="4" fill="#f43f5e" opacity="0.6"/>
+                <circle cx="48" cy="42" r="4" fill="#f43f5e" opacity="0.6"/>
+                <!-- Half-closed tipsy eyes -->
+                <path d="M32 37 Q35 35 38 37" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                <path d="M42 38 Q45 36 48 38" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                <!-- Big crooked grin -->
+                <path d="M34 46 Q41 51 47 45" stroke="#7f1d1d" stroke-width="2" fill="none" stroke-linecap="round"/>
+              </g>
+            </svg>`
+        },
+        {
+          id: 'aung',
+          name: 'အာကာ',
+          role: 'အကူလူငယ် (၁)',
+          perk: 'မြန်နှုန်း +20%',
+          capMul: 0.95,
+          speedMul: 1.2,
+          collectMul: 1.15,
+          bonusMul: 1.0,
+          wobble: 0,
+          skin: '#a97142',
+          shirt: '#f97316',
+          svg: `
+            <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+              <rect width="80" height="80" rx="16" fill="#ffedd5"/>
+              <!-- Slim shoulders -->
+              <ellipse cx="40" cy="70" rx="20" ry="16" fill="#f97316"/>
+              <rect x="35" y="50" width="10" height="10" rx="3" fill="#8d5524"/>
+              <!-- Slim tanned face -->
+              <ellipse cx="40" cy="39" rx="13" ry="14" fill="#a97142"/>
+              <!-- Spiky hair -->
+              <path d="M26 35 L29 22 L35 28 L40 19 L45 27 L51 22 L54 35 Z" fill="#1c1917"/>
+              <!-- Headband -->
+              <rect x="27" y="29" width="26" height="4" rx="2" fill="#facc15"/>
+              <!-- Bright eyes & smile -->
+              <circle cx="35" cy="39" r="2.1" fill="#0f172a"/>
+              <circle cx="45" cy="39" r="2.1" fill="#0f172a"/>
+              <path d="M35 45 Q40 50 45 45" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            </svg>`
+        },
+        {
+          id: 'kyaw',
+          name: 'ကောင်းကောင်း',
+          role: 'အကူလူငယ် (၂)',
+          perk: 'ဆီကောက်မြန် +35%',
+          capMul: 0.95,
+          speedMul: 1.08,
+          collectMul: 1.35,
+          bonusMul: 1.05,
+          wobble: 0,
+          skin: '#9c6639',
+          shirt: '#10b981',
+          svg: `
+            <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+              <rect width="80" height="80" rx="16" fill="#d1fae5"/>
+              <!-- Slim shoulders -->
+              <ellipse cx="40" cy="70" rx="20" ry="16" fill="#10b981"/>
+              <rect x="35" y="50" width="10" height="10" rx="3" fill="#7c4a21"/>
+              <!-- Slim tanned face -->
+              <ellipse cx="40" cy="40" rx="13" ry="13.5" fill="#9c6639"/>
+              <!-- Blue cap backwards -->
+              <path d="M26 34 C26 21 54 21 54 34 Z" fill="#1d4ed8"/>
+              <rect x="46" y="30" width="14" height="5" rx="2.5" fill="#1e40af"/>
+              <!-- Eyes & cheerful smile -->
+              <circle cx="35" cy="40" r="2.1" fill="#0f172a"/>
+              <circle cx="45" cy="40" r="2.1" fill="#0f172a"/>
+              <path d="M35 46 Q40 50 45 46" stroke="#fde68a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            </svg>`
+        }
+      ];
+
+      function vehicleSvg(id) {
+        if (id === 'truck') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="20" width="52" height="28" rx="4" fill="#334155"/><rect x="18" y="24" width="16" height="18" rx="3" fill="#f59e0b"/><rect x="38" y="24" width="16" height="18" rx="3" fill="#fbbf24"/><rect x="64" y="18" width="38" height="30" rx="7" fill="#f8fafc" stroke="#0284c7" stroke-width="2.5"/><rect x="78" y="23" width="18" height="13" rx="3" fill="#38bdf8"/><circle cx="30" cy="49" r="9" fill="#0f172a"/><circle cx="30" cy="49" r="4" fill="#94a3b8"/><circle cx="86" cy="49" r="9" fill="#0f172a"/><circle cx="86" cy="49" r="4" fill="#94a3b8"/><rect x="100" y="34" width="5" height="6" rx="2" fill="#fef08a"/></svg>`;
+        if (id === 'pickup') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="28" width="42" height="18" rx="3" fill="#0f766e"/><rect x="16" y="22" width="14" height="10" rx="2" fill="#f59e0b"/><path d="M46 28 L56 15 L84 15 L96 28 L108 31 L108 46 L46 46 Z" fill="#14b8a6" stroke="#115e59" stroke-width="2"/><path d="M58 19 L82 19 L89 28 L52 28 Z" fill="#bae6fd"/><circle cx="28" cy="48" r="10" fill="#0f172a"/><circle cx="28" cy="48" r="4.5" fill="#cbd5e1"/><circle cx="88" cy="48" r="10" fill="#0f172a"/><circle cx="88" cy="48" r="4.5" fill="#cbd5e1"/><rect x="104" y="34" width="6" height="5" rx="2" fill="#fef08a"/></svg>`;
+        if (id === 'suv') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><path d="M12 46 L16 24 L30 14 L84 14 L98 28 L108 31 L108 46 Z" fill="#1e293b" stroke="#475569" stroke-width="2"/><rect x="26" y="18" width="24" height="11" rx="2" fill="#93c5fd"/><rect x="54" y="18" width="24" height="11" rx="2" fill="#93c5fd"/><circle cx="30" cy="48" r="10" fill="#020617"/><circle cx="30" cy="48" r="4.5" fill="#e2e8f0"/><circle cx="88" cy="48" r="10" fill="#020617"/><circle cx="88" cy="48" r="4.5" fill="#e2e8f0"/><rect x="102" y="33" width="7" height="5" rx="2" fill="#fde68a"/></svg>`;
+        if (id === 'sports') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><path d="M8 44 L16 32 L38 22 L76 20 L102 31 L112 36 L112 45 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/><path d="M40 24 L74 23 L88 32 L34 32 Z" fill="#0f172a"/><rect x="14" y="36" width="90" height="3" fill="#fef08a" opacity="0.85"/><path d="M8 31 L16 24 L20 26 L14 33 Z" fill="#7f1d1d"/><circle cx="30" cy="47" r="9" fill="#0f172a"/><circle cx="30" cy="47" r="4" fill="#fbbf24"/><circle cx="90" cy="47" r="9" fill="#0f172a"/><circle cx="90" cy="47" r="4" fill="#fbbf24"/></svg>`;
+        if (id === 'supercar') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><path d="M6 45 L18 33 L42 20 L80 22 L106 33 L114 39 L114 45 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/><path d="M44 23 L77 24 L92 33 L36 33 Z" fill="#38bdf8" opacity="0.85"/><rect x="16" y="38" width="92" height="3" fill="#38bdf8"/><path d="M4 34 L16 22 L21 24 L10 36 Z" fill="#0f172a"/><circle cx="29" cy="47" r="9.5" fill="#020617"/><circle cx="29" cy="47" r="4" fill="#38bdf8"/><circle cx="92" cy="47" r="9.5" fill="#020617"/><circle cx="92" cy="47" r="4" fill="#38bdf8"/></svg>`;
+        if (id === 'moto') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><circle cx="28" cy="46" r="12" fill="none" stroke="#0f172a" stroke-width="5"/><circle cx="92" cy="46" r="12" fill="none" stroke="#0f172a" stroke-width="5"/><path d="M28 46 L48 28 L76 28 L92 46" stroke="#f97316" stroke-width="6" stroke-linecap="round" fill="none"/><rect x="38" y="24" width="24" height="8" rx="4" fill="#1e293b"/><path d="M74 28 L82 14 L92 14" stroke="#334155" stroke-width="4" stroke-linecap="round" fill="none"/><rect x="12" y="24" width="14" height="14" rx="3" fill="#f59e0b"/><circle cx="92" cy="24" r="4" fill="#fef08a"/></svg>`;
+        if (id === 'sport_moto') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><circle cx="28" cy="46" r="12.5" fill="none" stroke="#020617" stroke-width="5.5"/><circle cx="92" cy="46" r="12.5" fill="none" stroke="#020617" stroke-width="5.5"/><path d="M22 38 L48 22 L84 24 L98 40 L72 40 L52 34 Z" fill="#10b981" stroke="#065f46" stroke-width="2"/><path d="M76 22 L90 14 L96 20 Z" fill="#0f172a"/><rect x="44" y="20" width="22" height="6" rx="3" fill="#0f172a"/><circle cx="98" cy="30" r="4" fill="#fef08a"/></svg>`;
+        if (id === 'bmw_bike') return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><circle cx="28" cy="45" r="12" fill="none" stroke="#0f172a" stroke-width="4"/><circle cx="92" cy="45" r="12" fill="none" stroke="#0f172a" stroke-width="4"/><path d="M28 45 L50 24 L80 24 L92 45 M50 24 L58 45 L80 24" stroke="#cbd5e1" stroke-width="4" fill="none" stroke-linejoin="round"/><path d="M52 24 L76 24" stroke="#2563eb" stroke-width="3"/><rect x="42" y="19" width="14" height="4" rx="2" fill="#0f172a"/><path d="M78 24 L86 14 L95 16" stroke="#1d4ed8" stroke-width="3.5" fill="none"/><rect x="14" y="26" width="12" height="12" rx="3" fill="#f59e0b"/></svg>`;
+        return `<svg viewBox="0 0 120 64" xmlns="http://www.w3.org/2000/svg"><circle cx="28" cy="45" r="12" fill="none" stroke="#1e293b" stroke-width="3.5"/><circle cx="92" cy="45" r="12" fill="none" stroke="#1e293b" stroke-width="3.5"/><path d="M28 45 L50 26 L78 26 L92 45 M50 26 L56 45 L78 26" stroke="#0284c7" stroke-width="3.5" fill="none"/><rect x="43" y="21" width="12" height="4" rx="2" fill="#78350f"/><path d="M77 26 L84 16 L93 16" stroke="#334155" stroke-width="3" fill="none"/><rect x="14" y="26" width="12" height="12" rx="2" fill="#f59e0b"/></svg>`;
+      }
+
+      function maleOutfitSvg(id) {
+        const skin = '#b57b4c';
+        let top = '#0284c7', pants = '#1e3a8a', extra = '';
+        if (id === 'tank_jeans') {
+          top = '#ffffff'; pants = '#2563eb';
+          extra = `<path d="M40 34 L46 34 L46 58 L34 58 L34 34 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/><rect x="31" y="34" width="6" height="16" fill="${skin}"/><rect x="63" y="34" width="6" height="16" fill="${skin}"/><rect x="38" y="33" width="4" height="5" fill="${skin}"/><rect x="58" y="33" width="4" height="5" fill="${skin}"/>`;
+        } else if (id === 'street_hoodie') {
+          top = '#475569'; pants = '#1d4ed8';
+          extra = `<path d="M42 32 Q50 40 58 32" stroke="#f8fafc" stroke-width="2" fill="none"/>`;
+        } else if (id === 'gold') {
+          top = '#eab308'; pants = '#1e293b';
+          extra = `<path d="M44 33 L50 41 L56 33" stroke="#fef08a" stroke-width="2" fill="none"/>`;
+        } else if (id === 'denim_jacket') {
+          top = '#1d4ed8'; pants = '#0f172a';
+          extra = `<rect x="45" y="34" width="10" height="24" fill="#ffffff"/><line x1="45" y1="34" x2="45" y2="58" stroke="#1e3a8a" stroke-width="2"/><line x1="55" y1="34" x2="55" y2="58" stroke="#1e3a8a" stroke-width="2"/>`;
+        } else if (id === 'racing') {
+          top = '#dc2626'; pants = '#991b1b';
+          extra = `<rect x="47" y="34" width="6" height="24" fill="#ffffff"/><rect x="34" y="42" width="32" height="4" fill="#fef08a"/>`;
+        } else if (id === 'neon') {
+          top = '#06b6d4'; pants = '#0f172a';
+          extra = `<path d="M36 46 L64 46" stroke="#a5f3fc" stroke-width="2.5"/><path d="M42 34 L42 58 M58 34 L58 58" stroke="#0891b2" stroke-width="2"/>`;
+        } else if (id === 'royal') {
+          top = '#7e22ce'; pants = '#3b0764';
+          extra = `<path d="M42 34 L50 48 L58 34" fill="#f8fafc"/><rect x="48.5" y="36" width="3" height="12" fill="#facc15"/>`;
+        } else if (id === 'model_suit') {
+          top = '#0f172a'; pants = '#020617';
+          extra = `<path d="M41 34 L50 50 L59 34" fill="#ffffff"/><path d="M49 35 L51 35 L52 48 L48 48 Z" fill="#0f172a"/><rect x="41" y="17" width="18" height="4.5" rx="1.5" fill="#020617"/><rect x="36" y="43" width="6" height="2" fill="#f43f5e"/>`;
+        }
+        return `<svg viewBox="0 0 100 84" xmlns="http://www.w3.org/2000/svg">
+          <rect width="100" height="84" rx="12" fill="transparent"/>
+          <!-- Pants -->
+          <rect x="36" y="56" width="12" height="22" rx="3" fill="${pants}"/>
+          <rect x="52" y="56" width="12" height="22" rx="3" fill="${pants}"/>
+          <!-- Shoes -->
+          <rect x="34" y="74" width="14" height="5" rx="2" fill="#0f172a"/>
+          <rect x="52" y="74" width="14" height="5" rx="2" fill="#0f172a"/>
+          <!-- Shirt / Jacket -->
+          <rect x="31" y="33" width="38" height="25" rx="7" fill="${top}"/>
+          <rect x="24" y="35" width="9" height="18" rx="4" fill="${id === 'tank_jeans' ? skin : top}"/>
+          <rect x="67" y="35" width="9" height="18" rx="4" fill="${id === 'tank_jeans' ? skin : top}"/>
+          ${extra}
+          <!-- Neck & Male Head -->
+          <rect x="46" y="27" width="8" height="8" rx="2" fill="${skin}"/>
+          <ellipse cx="50" cy="19" rx="10" ry="11" fill="${skin}"/>
+          <path d="M39 16 C40 6 60 6 61 16 L58 13 L42 13 Z" fill="#1e293b"/>
+          <circle cx="46" cy="19" r="1.4" fill="#0f172a"/>
+          <circle cx="54" cy="19" r="1.4" fill="#0f172a"/>
+          <path d="M47 24 Q50 26 53 24" stroke="#7c2d12" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        </svg>`;
+      }
+
+      const VEHICLES = {
+        truck: { id: 'truck', name: 'လိုက်ထရပ်ကား', icon: '🚚', baseCap: 200, baseSpeed: 215, radius: 22, price: 0, desc: 'ဆီဆံ့ 200L · တည်ငြိမ်' },
+        pickup: { id: 'pickup', name: 'Pickup 4x4 ကား', icon: '🛻', baseCap: 230, baseSpeed: 255, radius: 22, price: 180000, desc: 'ဆီဆံ့ 230L · အားကောင်း' },
+        suv: { id: 'suv', name: 'Luxury SUV ကား', icon: '🚙', baseCap: 245, baseSpeed: 290, radius: 22, price: 320000, desc: 'ဆီဆံ့ 245L · သက်တောင့်သက်သာ' },
+        sports: { id: 'sports', name: 'ပြိုင်ကား', icon: '🏎️', baseCap: 260, baseSpeed: 365, radius: 21, price: 500000, desc: 'ဆီဆံ့ 260L · အရမ်းမြန်' },
+        supercar: { id: 'supercar', name: 'Super Hypercar', icon: '⚡', baseCap: 300, baseSpeed: 405, radius: 21, price: 850000, desc: 'ဆီဆံ့ 300L · အမြန်ဆုံးစံချိန်' },
+        bike: { id: 'bike', name: 'ရိုးရိုး စက်ဘီး', icon: '🚲', baseCap: 90, baseSpeed: 270, radius: 15, price: 0, desc: 'ဆီဆံ့ 90L · ကွေ့ဝိုက်လွယ်' },
+        moto: { id: 'moto', name: 'မော်တော်ဆိုင်ကယ်', icon: '🏍️', baseCap: 120, baseSpeed: 320, radius: 16, price: 120000, desc: 'ဆီဆံ့ 120L · အရမ်းမြန်' },
+        bmw_bike: { id: 'bmw_bike', name: 'BMW စက်ဘီး', icon: '🚴', baseCap: 140, baseSpeed: 335, radius: 15, price: 250000, desc: 'ဆီဆံ့ 140L · စတိုင်အလန်း' },
+        sport_moto: { id: 'sport_moto', name: 'Sport Superbike', icon: '🔥', baseCap: 170, baseSpeed: 380, radius: 16, price: 380000, desc: 'ဆီဆံ့ 170L · ပြိုင်ဆိုင်ကယ်' }
+      };
+
+      const OUTFITS = [
+        { id: 'default', name: 'မူလအင်္ကျီ', color: null, price: 0, desc: 'ဇာတ်ကောင် မူလဝတ်စုံ' },
+        { id: 'tank_jeans', name: 'ဆွပ်ကျယ် + ဂျင်း', color: '#f8fafc', price: 25000, desc: 'ပေါ့ပေါ့ပါးပါး ယောက်ျားဝတ်' },
+        { id: 'street_hoodie', name: 'ဟူဒီ + ဂျင်းဘောင်းဘီ', color: '#475569', price: 60000, desc: 'လမ်းလျှောက်စတိုင် ဟူဒီ' },
+        { id: 'gold', name: 'ရွှေရောင် ယူနီဖောင်း', color: '#eab308', price: 80000, desc: 'တောက်ပသော ရွှေရောင်' },
+        { id: 'denim_jacket', name: 'ဂျင်းဂျာကင် + တီရှပ်', color: '#1d4ed8', price: 120000, desc: 'ခေတ်မီ ဂျင်းဂျာကင်' },
+        { id: 'racing', name: 'ပြိုင်ကားဝတ်စုံ', color: '#dc2626', price: 150000, desc: 'အနီရဲရဲ Racing စတိုင်' },
+        { id: 'neon', name: 'နီယွန်ဆိုက်ဘာဝတ်စုံ', color: '#06b6d4', price: 220000, desc: 'အပြာနီယွန် အလန်းစား' },
+        { id: 'royal', name: 'တော်ဝင်ခရမ်းဝတ်စုံ', color: '#7e22ce', price: 300000, desc: 'ခရမ်းရောင် VIP ကုတ်' },
+        { id: 'model_suit', name: 'မော်ဒယ် ရှိုးပွဲကုတ်', color: '#0f172a', price: 420000, desc: 'Runway မော်ဒယ်ဝတ်စုံ' }
+      ];
+
+      // --- Real-coordinate-anchored Yangon Map Data (lat 16.762..16.848, lon 96.122..96.204) ---
+      const BOUNDS = {
+        minLat: 16.762,
+        maxLat: 16.848,
+        minLon: 96.120,
+        maxLon: 96.205
+      };
+
+      // Normalized (nx, ny) projection from real lat/lon
+      function ll(lat, lon) {
+        return {
+          nx: (lon - BOUNDS.minLon) / (BOUNDS.maxLon - BOUNDS.minLon),
+          ny: 1 - (lat - BOUNDS.minLat) / (BOUNDS.maxLat - BOUNDS.minLat)
+        };
+      }
+
+      const DEPOT = {
+        name: 'ဆီစုဆောင်းရေးဂိုဒေါင်',
+        ...ll(16.814, 96.178),
+        r: 32
+      };
+
+      const RESTAURANTS = [
+        { id: 'r1', name: '၁၉ လမ်း BBQ', area: 'တရုတ်တန်း', ...ll(16.774, 96.143) },
+        { id: 'r2', name: 'ဆူးလေ ဒန်ပေါက်', area: 'ဆူးလေ', ...ll(16.773, 96.156) },
+        { id: 'r3', name: 'ဗိုလ်ကလေးဈေးဆိုင်', area: 'ဗိုလ်တထောင်', ...ll(16.776, 96.169) },
+        { id: 'r4', name: 'စမ်းချောင်း လက်ဖက်ရည်', area: 'စမ်းချောင်း', ...ll(16.805, 96.133) },
+        { id: 'r5', name: 'လှည်းတန်း ထမင်းဆိုင်', area: 'လှည်းတန်း', ...ll(16.826, 96.131) },
+        { id: 'r6', name: 'ဗဟန်း ရှမ်းခေါက်ဆွဲ', area: 'ဗဟန်း', ...ll(16.809, 96.154) },
+        { id: 'r7', name: 'ရန်ကင်း ဟော့ပေါ့', area: 'ရန်ကင်း', ...ll(16.831, 96.163) },
+        { id: 'r8', name: 'တာမွေ ကြက်ကြော်', area: 'တာမွေ', ...ll(16.802, 96.177) },
+        { id: 'r9', name: 'သင်္ဃန်းကျွန်း မုန့်ဟင်းခါး', area: 'သင်္ဃန်းကျွန်း', ...ll(16.829, 96.188) }
+      ];
+
+      // Road corridors (normalized paths)
+      const ROADS = [
+        // Pyay Road (North-South west)
+        [ll(16.846, 96.130), ll(16.826, 96.132), ll(16.805, 96.136), ll(16.786, 96.143), ll(16.771, 96.146)],
+        // Kabar Aye Pagoda Road (NE to Center)
+        [ll(16.846, 96.158), ll(16.828, 96.159), ll(16.809, 96.156), ll(16.794, 96.155)],
+        // University Ave / Dhammazedi / Bahan
+        [ll(16.826, 96.132), ll(16.817, 96.145), ll(16.809, 96.156), ll(16.805, 96.176), ll(16.829, 96.192)],
+        // Laydaungkan / Thingangyun - Tamwe - Sule corridor
+        [ll(16.840, 96.194), ll(16.822, 96.184), ll(16.802, 96.177), ll(16.783, 96.166), ll(16.772, 96.155)],
+        // Strand / Maha Bandula (Downtown East-West)
+        [ll(16.774, 96.128), ll(16.774, 96.144), ll(16.773, 96.158), ll(16.776, 96.178), ll(16.782, 96.196)],
+        // Sanchaung - Shwedagon - Tamwe crossroad
+        [ll(16.805, 96.124), ll(16.805, 96.136), ll(16.798, 96.150), ll(16.795, 96.165), ll(16.795, 96.194)],
+        // Yankin - Thingangyun East-West
+        [ll(16.831, 96.132), ll(16.831, 96.163), ll(16.829, 96.188), ll(16.829, 96.200)]
+      ];
+
+      // Landmarks
+      const INYA_LAKE = { ...ll(16.837, 96.143) };
+      const KANDAWGYI = { ...ll(16.795, 96.165) };
+      const SHWEDAGON = { ...ll(16.799, 96.150) };
+      const SULE = { ...ll(16.771, 96.155) };
+
+      // --- DOM Refs ---
+      const gameShell = document.getElementById('gameShell');
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const levelValEl = document.getElementById('levelVal');
+      const goalValEl = document.getElementById('goalVal');
+      const cashValEl = document.getElementById('cashVal');
+      const lvlPrevBtn = document.getElementById('lvlPrevBtn');
+      const lvlNextBtn = document.getElementById('lvlNextBtn');
+      const pickLvlNumEl = document.getElementById('pickLvlNum');
+      const pickLvlDiffEl = document.getElementById('pickLvlDiff');
+      const pickLvlMetaEl = document.getElementById('pickLvlMeta');
+      const startBtnLvlEl = document.getElementById('startBtnLvl');
+      const nextLevelBtn = document.getElementById('nextLevelBtn');
+      const tankFillEl = document.getElementById('tankFill');
+      const tankValEl = document.getElementById('tankVal');
+      const hpPillEl = document.getElementById('hpPill');
+      const hpValEl = document.getElementById('hpVal');
+      const timerPillEl = document.getElementById('timerPill');
+      const timerValEl = document.getElementById('timerVal');
+      const depotHintEl = document.getElementById('depotHint');
+      const issueBannerEl = document.getElementById('issueBanner');
+      const repairBtn = document.getElementById('repairBtn');
+
+      const charGridEl = document.getElementById('charGrid');
+      const crewStripEl = document.getElementById('crewStrip');
+      const vTruckBtn = document.getElementById('vTruckBtn');
+      const vBikeBtn = document.getElementById('vBikeBtn');
+      const switchVehicleBtn = document.getElementById('switchVehicleBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const hornBtn = document.getElementById('hornBtn');
+      const joystickZone = document.getElementById('joystickZone');
+      const joystickKnob = document.getElementById('joystickKnob');
+      let joyVec = { x: 0, y: 0, active: false };
+      function vibrate(ms) {
+        try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+      }
+
+      const startOverlay = document.getElementById('startOverlay');
+      const shopOverlay = document.getElementById('shopOverlay');
+      const startWalletValEl = document.getElementById('startWalletVal');
+      const shopWalletValEl = document.getElementById('shopWalletVal');
+      const startShopBtn = document.getElementById('startShopBtn');
+      const hudShopBtn = document.getElementById('hudShopBtn');
+      const resultShopBtn = document.getElementById('resultShopBtn');
+      const closeShopBtn = document.getElementById('closeShopBtn');
+      const tabVehiclesBtn = document.getElementById('tabVehiclesBtn');
+      const tabOutfitsBtn = document.getElementById('tabOutfitsBtn');
+      const shopListEl = document.getElementById('shopList');
+      const shopToastEl = document.getElementById('shopToast');
+      let shopToastTimer = null;
+      function showShopToast(msg) {
+        if (!shopToastEl) return;
+        shopToastEl.textContent = msg;
+        shopToastEl.classList.add('show');
+        if (shopToastTimer) clearTimeout(shopToastTimer);
+        shopToastTimer = setTimeout(() => shopToastEl.classList.remove('show'), 2200);
+      }
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const resultOverlay = document.getElementById('resultOverlay');
+
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const backMenuBtn = document.getElementById('backMenuBtn');
+      const replayBtn = document.getElementById('replayBtn');
+      const changeSetupBtn = document.getElementById('changeSetupBtn');
+
+      const resCashEl = document.getElementById('resCash');
+      const resLitersEl = document.getElementById('resLiters');
+      const resStopsEl = document.getElementById('resStops');
+      const resBestEl = document.getElementById('resBest');
+      const resultTitleEl = document.getElementById('resultTitle');
+
+      // --- Storage ---
+      const BEST_KEY = 'yangon_uco_best_mmk_v1';
+      const MAX_LVL_KEY = 'yangon_uco_max_lvl_v1';
+      const WALLET_KEY = 'yangon_uco_wallet_v1';
+
+      function loadWallet() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(WALLET_KEY) || '{}');
+          return {
+            credits: Number.isFinite(raw.credits) && raw.credits >= 0 ? Math.floor(raw.credits) : 0,
+            ownedVehicles: Array.isArray(raw.ownedVehicles) ? Array.from(new Set(['truck', 'bike', ...raw.ownedVehicles])) : ['truck', 'bike'],
+            ownedOutfits: Array.isArray(raw.ownedOutfits) ? Array.from(new Set(['default', ...raw.ownedOutfits])) : ['default'],
+            equippedOutfit: typeof raw.equippedOutfit === 'string' ? raw.equippedOutfit : 'default'
+          };
+        } catch (e) {
+          return { credits: 0, ownedVehicles: ['truck', 'bike'], ownedOutfits: ['default'], equippedOutfit: 'default' };
+        }
+      }
+      function saveWallet() {
+        try { localStorage.setItem(WALLET_KEY, JSON.stringify(wallet)); } catch (e) {}
+      }
+      const wallet = loadWallet();
+      let shopTab = 'vehicles';
+      let prevOverlayBeforeShop = 'start';
+
+      function getEquippedOutfit() {
+        return OUTFITS.find((o) => o.id === wallet.equippedOutfit) || OUTFITS[0];
+      }
+
+      function renderWalletDisplays() {
+        const txt = wallet.credits.toLocaleString('en-US');
+        if (startWalletValEl) startWalletValEl.textContent = txt;
+        if (shopWalletValEl) shopWalletValEl.textContent = txt;
+      }
+
+      function renderShop() {
+        renderWalletDisplays();
+        tabVehiclesBtn.classList.toggle('active', shopTab === 'vehicles');
+        tabOutfitsBtn.classList.toggle('active', shopTab === 'outfits');
+        shopListEl.innerHTML = '';
+
+        if (shopTab === 'vehicles') {
+          Object.values(VEHICLES).forEach((v) => {
+            const owned = wallet.ownedVehicles.includes(v.id);
+            const equipped = selectedVehicleId === v.id;
+            const canBuy = wallet.credits >= v.price;
+            const item = document.createElement('div');
+            item.className = 'shop-item' + (equipped ? ' equipped' : '');
+            item.innerHTML = `
+              <div class="shop-preview">${vehicleSvg(v.id)}</div>
+              <div>
+                <div class="shop-title">${v.name}</div>
+                <div class="shop-desc">${v.desc}</div>
+              </div>
+              <button type="button" class="shop-buy-btn ${equipped ? 'equipped' : owned ? 'use' : ''}" ${!owned && !canBuy ? 'disabled' : ''}>
+                ${equipped ? '✅ သုံးနေသည်' : owned ? 'ရွေးသုံးမယ်' : '💰 ' + v.price.toLocaleString('en-US') + ' ကျပ် ဝယ်မယ်'}
+              </button>
+            `;
+            item.querySelector('button').addEventListener('click', (e) => {
+              e.stopPropagation();
+              ensureAudio();
+              if (equipped) return;
+              if (owned) {
+                selectVehicle(v.id);
+                playHorn();
+                showShopToast(`✅ ${v.name} ကို ရွေးသုံးပြီးပါပြီ!`);
+                renderShop();
+              } else if (wallet.credits >= v.price) {
+                wallet.credits -= v.price;
+                wallet.ownedVehicles.push(v.id);
+                saveWallet();
+                selectVehicle(v.id);
+                playUnload();
+                showShopToast(`🎉 ${v.name} ဝယ်ယူပြီးပါပြီ!`);
+                renderShop();
+              }
+            });
+            shopListEl.appendChild(item);
+          });
+        } else {
+          OUTFITS.forEach((o) => {
+            const owned = wallet.ownedOutfits.includes(o.id);
+            const equipped = wallet.equippedOutfit === o.id;
+            const canBuy = wallet.credits >= o.price;
+            const item = document.createElement('div');
+            item.className = 'shop-item' + (equipped ? ' equipped' : '');
+            item.innerHTML = `
+              <div class="shop-preview outfit-prev">${maleOutfitSvg(o.id)}</div>
+              <div>
+                <div class="shop-title">${o.name}</div>
+                <div class="shop-desc">${o.desc}</div>
+              </div>
+              <button type="button" class="shop-buy-btn ${equipped ? 'equipped' : owned ? 'use' : ''}" ${!owned && !canBuy ? 'disabled' : ''}>
+                ${equipped ? '✅ ဝတ်ထားသည်' : owned ? 'ဝတ်သုံးမယ်' : '💰 ' + o.price.toLocaleString('en-US') + ' ကျပ် ဝယ်မယ်'}
+              </button>
+            `;
+            item.querySelector('button').addEventListener('click', (e) => {
+              e.stopPropagation();
+              ensureAudio();
+              if (equipped) return;
+              if (owned) {
+                wallet.equippedOutfit = o.id;
+                saveWallet();
+                playCollect();
+                showShopToast(`✅ ${o.name} ကို ဝတ်ဆင်ပြီးပါပြီ!`);
+                renderShop();
+              } else if (wallet.credits >= o.price) {
+                wallet.credits -= o.price;
+                wallet.ownedOutfits.push(o.id);
+                wallet.equippedOutfit = o.id;
+                saveWallet();
+                playUnload();
+                showShopToast(`🎉 ${o.name} ဝယ်ယူဝတ်ဆင်ပြီးပါပြီ!`);
+                renderShop();
+              }
+            });
+            shopListEl.appendChild(item);
+          });
+        }
+      }
+
+      function openShop(source) {
+        ensureAudio();
+        prevOverlayBeforeShop = source;
+        if (source === 'playing' && gameState === 'playing') {
+          togglePause();
+        }
+        renderShop();
+        shopOverlay.classList.remove('hidden');
+      }
+      function getMaxUnlocked() {
+        try {
+          const n = parseInt(localStorage.getItem(MAX_LVL_KEY) || '1', 10);
+          return Number.isFinite(n) && n >= 1 ? Math.min(30, n) : 1;
+        } catch (e) { return 1; }
+      }
+      function setMaxUnlocked(lvl) {
+        try { localStorage.setItem(MAX_LVL_KEY, String(Math.min(30, Math.max(1, lvl)))); } catch (e) {}
+      }
+
+      const TOTAL_LEVELS = 30;
+      let currentLevel = 1;
+      let maxUnlockedLevel = getMaxUnlocked();
+
+      function getLevelConfig(lvl) {
+        const l = Math.max(1, Math.min(TOTAL_LEVELS, lvl));
+        // Progressive smooth ramp across 30 levels
+        let busCount = 1;
+        if (l >= 2) busCount = 2;
+        if (l >= 6) busCount = 3;
+        if (l >= 13) busCount = 4;
+        if (l >= 21) busCount = 5;
+        if (l >= 26) busCount = 6;
+
+        let hazardCount = 0;
+        if (l === 3) hazardCount = 1;
+        else if (l >= 4 && l <= 6) hazardCount = 2;
+        else if (l >= 7 && l <= 10) hazardCount = 3;
+        else if (l >= 11 && l <= 15) hazardCount = 4;
+        else if (l >= 16 && l <= 20) hazardCount = 5;
+        else if (l >= 21 && l <= 25) hazardCount = 6;
+        else if (l >= 26) hazardCount = 7;
+
+        const busSpeedMul = 0.58 + ((l - 1) / 29) * 0.72; // 0.58x at Lv1 -> 1.30x at Lv30
+        const busDamage = Math.round(10 + ((l - 1) / 29) * 16); // 10% at Lv1 -> 26% at Lv30
+        const hazardDamage = Math.round(8 + ((l - 1) / 29) * 12); // 8% at Lv1 -> 20% at Lv30
+        const flatChance = l <= 2 ? 0 : Math.min(0.65, 0.16 + ((l - 3) / 27) * 0.49);
+        // Balanced mission goals: must DELIVER to Depot, lasting ~60s-160s!
+        const goalLiters = Math.round(160 + (l - 1) * 20); // 160L at Lv1 -> 740L at Lv30
+        const matchSeconds = Math.min(180, Math.round(95 + (l - 1) * 3.0)); // 95s at Lv1 -> 180s at Lv30
+        const urgentChance = l <= 3 ? 0.12 : Math.min(0.42, 0.14 + ((l - 3) / 27) * 0.28);
+
+        let diffLabel = 'အလွယ်';
+        let diffClass = 'easy';
+        if (l >= 6 && l <= 12) { diffLabel = 'အလယ်အလတ်'; diffClass = 'med'; }
+        else if (l >= 13 && l <= 20) { diffLabel = 'အခက်'; diffClass = 'hard'; }
+        else if (l >= 21) { diffLabel = 'ကျွမ်းကျင်'; diffClass = 'master'; }
+
+        return {
+          level: l,
+          busCount,
+          hazardCount,
+          busSpeedMul,
+          busDamage,
+          hazardDamage,
+          flatChance,
+          goalLiters,
+          matchSeconds,
+          urgentChance,
+          diffLabel,
+          diffClass
+        };
+      }
+
+      function renderLevelPicker() {
+        const cfg = getLevelConfig(currentLevel);
+        pickLvlNumEl.textContent = String(currentLevel);
+        pickLvlDiffEl.textContent = cfg.diffLabel;
+        pickLvlDiffEl.className = 'lvl-diff ' + cfg.diffClass;
+        const mm = Math.floor(cfg.matchSeconds / 60);
+        const ss = String(cfg.matchSeconds % 60).padStart(2, '0');
+        pickLvlMetaEl.textContent = `ဂိုဒေါင်သွင်း ${cfg.goalLiters}L · အချိန် ${mm}:${ss} · ဘတ်စ် ${cfg.busCount} စီး · အတား ${cfg.hazardCount}`;
+        startBtnLvlEl.textContent = String(currentLevel);
+        lvlPrevBtn.disabled = currentLevel <= 1;
+        lvlNextBtn.disabled = currentLevel >= TOTAL_LEVELS;
+      }
+      function getBest() {
+        try {
+          const n = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+          return Number.isFinite(n) && n > 0 ? n : 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+      function setBest(v) {
+        try {
+          localStorage.setItem(BEST_KEY, String(v));
+        } catch (e) {}
+      }
+
+      // --- Audio ---
+      let audioCtx = null;
+      let isMuted = false;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function tone(type, f1, f2, dur, vol, delay) {
+        if (isMuted || !audioCtx) return;
+        const now = audioCtx.currentTime + (delay || 0);
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f1, now);
+        if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(now);
+        o.stop(now + dur + 0.02);
+      }
+
+      function playHorn() {
+        ensureAudio();
+        if (selectedVehicleId === 'bike') {
+          tone('sine', 1480, 1520, 0.14, 0.12, 0);
+          tone('sine', 1760, 1790, 0.18, 0.1, 0.1);
+        } else {
+          tone('sawtooth', 260, 255, 0.16, 0.09, 0);
+          tone('sawtooth', 325, 320, 0.16, 0.07, 0);
+        }
+      }
+
+      function playCollect() {
+        tone('sine', 380, 680, 0.12, 0.1, 0);
+        tone('sine', 520, 880, 0.12, 0.08, 0.06);
+      }
+
+      function playUnload() {
+        tone('triangle', 523.25, 659.25, 0.12, 0.11, 0);
+        tone('triangle', 659.25, 783.99, 0.12, 0.11, 0.08);
+        tone('sine', 1046.5, 1046.5, 0.25, 0.1, 0.16);
+      }
+
+      function playBump() {
+        tone('square', 130, 50, 0.14, 0.08, 0);
+      }
+
+      function playEnd() {
+        tone('triangle', 440, 554, 0.18, 0.1, 0);
+        tone('triangle', 554, 659, 0.2, 0.1, 0.14);
+        tone('sine', 880, 880, 0.35, 0.1, 0.28);
+      }
+
+      // --- State ---
+      let width = 900;
+      let height = 650;
+      let dpr = 1;
+      let rafId = null;
+      let lastTime = 0;
+
+      let gameState = 'start'; // start | playing | paused | over
+      let selectedCharId = 'tun';
+      let selectedVehicleId = 'truck';
+
+      let cash = 0;
+      let totalLiters = 0;
+      let deliveredLiters = 0;
+      let totalStops = 0;
+      let bestCash = getBest();
+      const MATCH_DURATION = 180; // 3 minutes
+      let timeLeft = MATCH_DURATION;
+      let cargo = 0;
+      let hp = 100;
+      let issueType = null; // null | 'flat' | 'breakdown'
+      let repairTapsLeft = 0;
+
+      const player = {
+        x: 450,
+        y: 350,
+        angle: 0,
+        speed: 0,
+        wobblePhase: 0,
+        collectProgress: 0,
+        bumpCooldown: 0,
+        smokeTimer: 0
+      };
+
+      const keys = {};
+      let targetPoint = null;
+
+      let activeOrders = []; // { rest, liters, timer, maxTimer, urgent }
+      let buses = [];
+      let hazards = []; // { type: 'pothole'|'cone'|'nail', x, y, r, roadIdx, t, cooldown }
+      let particles = [];
+      let floats = [];
+      let orderSpawnTimer = 0;
+
+      function getChar() {
+        return CHARACTERS.find((c) => c.id === selectedCharId) || CHARACTERS[0];
+      }
+
+      function getVehicle() {
+        return VEHICLES[selectedVehicleId] || VEHICLES.truck;
+      }
+
+      function getCapacity() {
+        return Math.round(getVehicle().baseCap * getChar().capMul);
+      }
+
+      // --- Build Selection UI ---
+      function renderCharUI() {
+        charGridEl.innerHTML = '';
+        crewStripEl.innerHTML = '';
+
+        CHARACTERS.forEach((c) => {
+          // Modal card
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'char-card' + (c.id === selectedCharId ? ' selected' : '');
+          card.innerHTML = `
+            <div class="char-avatar">${c.svg}</div>
+            <div class="char-name">${c.name}</div>
+            <div class="char-role">${c.role}</div>
+            <div class="char-perk">${c.perk}</div>
+          `;
+          card.addEventListener('click', () => {
+            selectedCharId = c.id;
+            renderCharUI();
+            updateHUD();
+          });
+          charGridEl.appendChild(card);
+
+          // In-game quick switcher
+          const mini = document.createElement('button');
+          mini.type = 'button';
+          mini.className = 'crew-btn' + (c.id === selectedCharId ? ' active' : '');
+          mini.title = `${c.name} (${c.perk})`;
+          mini.innerHTML = c.svg;
+          mini.addEventListener('click', () => {
+            ensureAudio();
+            selectedCharId = c.id;
+            const cap = getCapacity();
+            if (cargo > cap) cargo = cap;
+            renderCharUI();
+            addFloat(player.x, player.y - 30, c.name + '!', '#fde68a');
+            updateHUD();
+          });
+          crewStripEl.appendChild(mini);
+        });
+      }
+
+      function selectVehicle(vId) {
+        selectedVehicleId = vId;
+        vTruckBtn.classList.toggle('selected', vId === 'truck');
+        vBikeBtn.classList.toggle('selected', vId === 'bike');
+        switchVehicleBtn.textContent = VEHICLES[vId].icon;
+        const cap = getCapacity();
+        if (cargo > cap) cargo = cap;
+        updateHUD();
+      }
+
+      vTruckBtn.addEventListener('click', () => selectVehicle('truck'));
+      vBikeBtn.addEventListener('click', () => selectVehicle('bike'));
+
+      switchVehicleBtn.addEventListener('click', () => {
+        ensureAudio();
+        const list = wallet.ownedVehicles;
+        const idx = list.indexOf(selectedVehicleId);
+        const next = list[(idx + 1) % list.length];
+        selectVehicle(next);
+        playHorn();
+        addFloat(player.x, player.y - 34, VEHICLES[next].name, '#6ee7b7');
+      });
+
+      // --- Resize ---
+      function resize() {
+        const rect = gameShell.getBoundingClientRect();
+        width = Math.max(320, Math.floor(rect.width));
+        height = Math.max(360, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        player.x = Math.max(24, Math.min(width - 24, player.x));
+        player.y = Math.max(60, Math.min(height - 60, player.y));
+      }
+
+      function toScreen(pt) {
+        const padX = Math.max(28, width * 0.05);
+        const padTop = 76;
+        const padBot = 68;
+        return {
+          x: padX + pt.nx * (width - padX * 2),
+          y: padTop + pt.ny * (height - padTop - padBot)
+        };
+      }
+
+      // --- Spawning orders & Yangon traffic ---
+      function spawnOrder() {
+        const busyIds = new Set(activeOrders.map((o) => o.rest.id));
+        const free = RESTAURANTS.filter((r) => !busyIds.has(r.id));
+        if (free.length === 0) return;
+        const rest = free[Math.floor(Math.random() * free.length)];
+        const urgent = Math.random() < getLevelConfig(currentLevel).urgentChance;
+        const liters = urgent ? 45 + Math.floor(Math.random() * 3) * 10 : 25 + Math.floor(Math.random() * 5) * 10;
+        const maxT = urgent ? 22 : 34;
+        activeOrders.push({
+          rest,
+          liters,
+          timer: maxT,
+          maxTimer: maxT,
+          urgent
+        });
+      }
+
+      const ALL_BUSES = [
+        { roadIdx: 0, t: 0.12, dir: 1, baseSpeed: 0.125, color: '#facc15' },
+        { roadIdx: 4, t: 0.40, dir: 1, baseSpeed: 0.130, color: '#fb923c' },
+        { roadIdx: 2, t: 0.72, dir: -1, baseSpeed: 0.118, color: '#38bdf8' },
+        { roadIdx: 1, t: 0.60, dir: -1, baseSpeed: 0.122, color: '#fb7185' },
+        { roadIdx: 3, t: 0.25, dir: 1, baseSpeed: 0.128, color: '#facc15' },
+        { roadIdx: 5, t: 0.82, dir: -1, baseSpeed: 0.120, color: '#fb923c' }
+      ];
+
+      const ALL_HAZARDS = [
+        { type: 'pothole', roadIdx: 0, t: 0.42, r: 13 },
+        { type: 'cone', roadIdx: 2, t: 0.58, r: 13 },
+        { type: 'pothole', roadIdx: 3, t: 0.62, r: 13 },
+        { type: 'nail', roadIdx: 2, t: 0.30, r: 12 },
+        { type: 'cone', roadIdx: 5, t: 0.38, r: 13 },
+        { type: 'nail', roadIdx: 4, t: 0.68, r: 12 },
+        { type: 'pothole', roadIdx: 6, t: 0.48, r: 13 }
+      ];
+
+      function initBuses() {
+        const cfg = getLevelConfig(currentLevel);
+        buses = ALL_BUSES.slice(0, cfg.busCount).map((b) => ({
+          roadIdx: b.roadIdx,
+          t: b.t,
+          dir: b.dir,
+          speed: b.baseSpeed * cfg.busSpeedMul,
+          color: b.color
+        }));
+      }
+
+      function initHazards() {
+        const cfg = getLevelConfig(currentLevel);
+        hazards = ALL_HAZARDS.slice(0, cfg.hazardCount).map((h) => ({
+          ...h,
+          cooldown: 0
+        }));
+      }
+
+      function triggerIssue(type) {
+        if (issueType === 'breakdown') return;
+        issueType = type;
+        if (type === 'breakdown') {
+          repairTapsLeft = 5;
+          const vLabel = selectedVehicleId === 'bike' ? 'စက်ဘီးပျက်သွားပြီ!' : 'ကားပျက်သွားပြီ!';
+          addFloat(player.x, player.y - 34, '💥 ' + vLabel, '#e11d48');
+          spawnBurst(player.x, player.y, '#ef4444', 18);
+        } else {
+          repairTapsLeft = 3;
+          addFloat(player.x, player.y - 34, '⚠️ ဘီးပေါက်သွားပြီ!', '#d97706');
+          spawnBurst(player.x, player.y, '#fbbf24', 10);
+        }
+        vibrate([60, 40, 80]);
+        playBump();
+        updateHUD();
+      }
+
+      function doRepairTap() {
+        if (!issueType || gameState !== 'playing') return;
+        ensureAudio();
+        repairTapsLeft -= 1;
+        vibrate(25);
+        tone('triangle', 520, 740, 0.08, 0.09, 0);
+        spawnBurst(player.x, player.y, '#38bdf8', 5);
+        if (repairTapsLeft <= 0) {
+          const fee = issueType === 'breakdown' ? Math.min(cash, 3000) : Math.min(cash, 1000);
+          cash -= fee;
+          const msg = fee > 0 ? `ပြင်ပြီး! (-${fee.toLocaleString('en-US')}ကျပ်)` : 'ပြင်ပြီး!';
+          if (issueType === 'breakdown') hp = 60;
+          else hp = Math.min(100, hp + 20);
+          issueType = null;
+          repairTapsLeft = 0;
+          playCollect();
+          addFloat(player.x, player.y - 34, '✅ ' + msg, '#059669');
+        }
+        updateHUD();
+      }
+
+      function sampleRoad(road, t) {
+        const segs = road.length - 1;
+        const scaled = Math.max(0, Math.min(segs - 0.0001, t * segs));
+        const idx = Math.floor(scaled);
+        const localT = scaled - idx;
+        const a = toScreen(road[idx]);
+        const b = toScreen(road[idx + 1]);
+        return {
+          x: a.x + (b.x - a.x) * localT,
+          y: a.y + (b.y - a.y) * localT,
+          angle: Math.atan2(b.y - a.y, b.x - a.x)
+        };
+      }
+
+      // --- Effects ---
+      function spawnBurst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 35 + Math.random() * 105;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 0.4 + Math.random() * 0.35,
+            maxLife: 0.75,
+            r: 2.5 + Math.random() * 3.5,
+            color
+          });
+        }
+      }
+
+      function addFloat(x, y, text, color) {
+        floats.push({ x, y, text, color: color || '#1e293b', life: 1.0, maxLife: 1.0 });
+      }
+
+      // --- HUD Update ---
+      function updateHUD() {
+        const cap = getCapacity();
+        const cfg = getLevelConfig(currentLevel);
+        levelValEl.textContent = String(currentLevel);
+        goalValEl.textContent = `${deliveredLiters}/${cfg.goalLiters}L`;
+        cashValEl.textContent = cash.toLocaleString('en-US');
+        tankValEl.textContent = `${cargo}/${cap}L`;
+        const pct = Math.min(100, cap > 0 ? (cargo / cap) * 100 : 0);
+        tankFillEl.style.width = pct + '%';
+        const isFull = cargo >= cap;
+        tankFillEl.classList.toggle('full', isFull);
+        depotHintEl.classList.toggle('show', gameState === 'playing' && isFull);
+
+        const secsTotal = Math.ceil(timeLeft);
+        const mins = Math.floor(secsTotal / 60);
+        const secs = secsTotal % 60;
+        timerValEl.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
+        timerPillEl.classList.toggle('warn', timeLeft <= 30);
+
+        hpValEl.textContent = String(Math.max(0, Math.round(hp)));
+        hpPillEl.classList.toggle('warn', hp <= 35);
+        hpPillEl.classList.toggle('gold', hp > 35 && hp <= 65);
+
+        if (issueType === 'flat') {
+          issueBannerEl.textContent = '⚠️ ဘီးပေါက်နေပြီ! အမြန်နှုန်းကျနေသည် — 🔧 ပြင်မယ် နှိပ်ပါ';
+          issueBannerEl.classList.add('show');
+          repairBtn.textContent = `🔧 ဘီးဖာ (${repairTapsLeft})`;
+          repairBtn.classList.add('show');
+        } else if (issueType === 'breakdown') {
+          const bName = selectedVehicleId === 'bike' ? 'စက်ဘီးပျက်နေပြီ' : 'ကားပျက်နေပြီ';
+          issueBannerEl.textContent = `💥 ${bName}! မောင်းလို့မရပါ — 🔧 ပြင်မယ် နှိပ်ပါ`;
+          issueBannerEl.classList.add('show');
+          repairBtn.textContent = `🔧 ပြင်မယ် (${repairTapsLeft})`;
+          repairBtn.classList.add('show');
+        } else {
+          issueBannerEl.classList.remove('show');
+          repairBtn.classList.remove('show');
+        }
+      }
+
+      // --- Game Lifecycle ---
+      function resetAndStart() {
+        ensureAudio();
+        cash = 0;
+        totalLiters = 0;
+        deliveredLiters = 0;
+        totalStops = 0;
+        cargo = 0;
+        timeLeft = getLevelConfig(currentLevel).matchSeconds;
+        hp = 100;
+        issueType = null;
+        repairTapsLeft = 0;
+        activeOrders = [];
+        particles = [];
+        floats = [];
+        targetPoint = null;
+        orderSpawnTimer = 2.0;
+
+        const dep = toScreen(DEPOT);
+        player.x = dep.x - 40;
+        player.y = dep.y + 10;
+        player.angle = Math.PI;
+        player.speed = 0;
+        player.collectProgress = 0;
+        player.bumpCooldown = 0;
+
+        initBuses();
+        initHazards();
+        spawnOrder();
+        spawnOrder();
+        spawnOrder();
+        spawnOrder();
+
+        gameState = 'playing';
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        resultOverlay.classList.add('hidden');
+        pauseBtn.textContent = '⏸️';
+        updateHUD();
+      }
+
+      function togglePause() {
+        if (gameState === 'playing') {
+          gameState = 'paused';
+          pauseOverlay.classList.remove('hidden');
+          pauseBtn.textContent = '▶️';
+          targetPoint = null;
+        } else if (gameState === 'paused') {
+          gameState = 'playing';
+          pauseOverlay.classList.add('hidden');
+          pauseBtn.textContent = '⏸️';
+          lastTime = performance.now();
+        }
+      }
+
+      function finishGame(won) {
+        gameState = 'over';
+        const cfg = getLevelConfig(currentLevel);
+        const passed = won || deliveredLiters >= cfg.goalLiters;
+        playEnd();
+        // Auto-pay remaining oil at bonus rate
+        if (cargo > 0) {
+          const endBonus = Math.round(cargo * 1500);
+          cash += endBonus;
+          wallet.credits += endBonus;
+          saveWallet();
+          renderWalletDisplays();
+        }
+        if (cash > bestCash) {
+          bestCash = cash;
+          setBest(bestCash);
+        }
+        if (passed) {
+          if (currentLevel >= maxUnlockedLevel && currentLevel < TOTAL_LEVELS) {
+            maxUnlockedLevel = currentLevel + 1;
+            setMaxUnlocked(maxUnlockedLevel);
+          }
+          resultTitleEl.textContent = currentLevel === TOTAL_LEVELS
+            ? '👑 အခန်း ၃၀ လုံး အောင်မြင်ပြီ!'
+            : `🎉 အခန်း ${currentLevel} အောင်မြင်ပြီ!`;
+          nextLevelBtn.style.display = currentLevel < TOTAL_LEVELS ? 'block' : 'none';
+          nextLevelBtn.textContent = `➡️ အခန်း ${currentLevel + 1} ဆက်ကစားမယ်`;
+        } else {
+          resultTitleEl.textContent = `⏱️ အခန်း ${currentLevel} မအောင်မြင်သေးပါ`;
+          nextLevelBtn.style.display = 'none';
+        }
+        resCashEl.textContent = cash.toLocaleString('en-US') + ' ကျပ်';
+        resLitersEl.textContent = `${deliveredLiters} / ${cfg.goalLiters} L`;
+        resStopsEl.textContent = totalStops + ' ဆိုင်';
+        resBestEl.textContent = bestCash.toLocaleString('en-US') + ' ကျပ်';
+        updateHUD();
+        resultOverlay.classList.remove('hidden');
+      }
+
+      // --- Update ---
+      function update(dt) {
+        // Buses drift nicely even on menu
+        for (let i = 0; i < buses.length; i++) {
+          const b = buses[i];
+          b.t += b.dir * b.speed * dt;
+          if (b.t >= 0.98) { b.t = 0.98; b.dir = -1; }
+          if (b.t <= 0.02) { b.t = 0.02; b.dir = 1; }
+        }
+
+        if (gameState !== 'playing') return;
+
+        timeLeft = Math.max(0, timeLeft - dt);
+        if (timeLeft <= 0) {
+          finishGame();
+          return;
+        }
+
+        const ch = getChar();
+        const veh = getVehicle();
+        const cap = getCapacity();
+        let maxSpeed = veh.baseSpeed * ch.speedMul;
+        if (issueType === 'flat') maxSpeed *= 0.42;
+        if (issueType === 'breakdown') maxSpeed = 0;
+
+        // Movement input (keyboard or pointer target)
+        let vx = 0;
+        let vy = 0;
+        if (keys['ArrowLeft'] || keys['a'] || keys['A']) vx -= 1;
+        if (keys['ArrowRight'] || keys['d'] || keys['D']) vx += 1;
+        if (keys['ArrowUp'] || keys['w'] || keys['W']) vy -= 1;
+        if (keys['ArrowDown'] || keys['s'] || keys['S']) vy += 1;
+
+        if (joyVec.active && (Math.abs(joyVec.x) > 0.08 || Math.abs(joyVec.y) > 0.08)) {
+          targetPoint = null;
+          vx = joyVec.x;
+          vy = joyVec.y;
+          const len = Math.hypot(vx, vy);
+          if (len > 1) { vx /= len; vy /= len; }
+        } else if (vx !== 0 || vy !== 0) {
+          targetPoint = null;
+          const len = Math.hypot(vx, vy);
+          vx /= len;
+          vy /= len;
+        } else if (targetPoint) {
+          const dx = targetPoint.x - player.x;
+          const dy = targetPoint.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 10) {
+            vx = dx / dist;
+            vy = dy / dist;
+          } else {
+            targetPoint = null;
+          }
+        }
+
+        // Funny wobble for သန့်စင်သူ
+        if (ch.wobble && (vx !== 0 || vy !== 0)) {
+          player.wobblePhase += dt * 7.5;
+          const sway = Math.sin(player.wobblePhase) * 0.24;
+          const c = Math.cos(sway), s = Math.sin(sway);
+          const nx = vx * c - vy * s;
+          const ny = vx * s + vy * c;
+          vx = nx;
+          vy = ny;
+        }
+
+        player.x += vx * maxSpeed * dt;
+        player.y += vy * maxSpeed * dt;
+        player.x = Math.max(24, Math.min(width - 24, player.x));
+        player.y = Math.max(66, Math.min(height - 62, player.y));
+
+        if (vx !== 0 || vy !== 0) {
+          player.angle = Math.atan2(vy, vx);
+          player.speed = maxSpeed;
+        } else {
+          player.speed = 0;
+        }
+
+        if (player.bumpCooldown > 0) player.bumpCooldown -= dt;
+
+        // Traffic collision (soft knockback)
+        for (let i = 0; i < buses.length; i++) {
+          const pos = sampleRoad(ROADS[buses[i].roadIdx], buses[i].t);
+          const dx = player.x - pos.x;
+          const dy = player.y - pos.y;
+          const d = Math.hypot(dx, dy);
+          const minD = veh.radius + 17;
+          if (d < minD && d > 0.1) {
+            const push = (minD - d) + 6;
+            player.x += (dx / d) * push;
+            player.y += (dy / d) * push;
+            if (player.bumpCooldown <= 0) {
+              playBump();
+              vibrate(55);
+              const lvlCfg = getLevelConfig(currentLevel);
+              hp = Math.max(0, hp - lvlCfg.busDamage);
+              addFloat(player.x, player.y - 26, `💥 တိုက်မိ! -${lvlCfg.busDamage}%`, '#e11d48');
+              spawnBurst(player.x, player.y, '#fbbf24', 10);
+              player.bumpCooldown = 1.2;
+              if (hp <= 0) {
+                triggerIssue('breakdown');
+              } else if (!issueType && Math.random() < lvlCfg.flatChance * 0.7) {
+                triggerIssue('flat');
+              }
+            }
+          }
+        }
+
+        // Smoke puffs when damaged/broken
+        if ((issueType || hp < 45) && Math.random() < dt * 8) {
+          particles.push({
+            x: player.x + (Math.random() - 0.5) * 14,
+            y: player.y - 8,
+            vx: (Math.random() - 0.5) * 18,
+            vy: -28 - Math.random() * 20,
+            life: 0.6,
+            maxLife: 0.6,
+            r: issueType === 'breakdown' ? 7 : 4.5,
+            color: issueType === 'breakdown' ? '#475569' : '#94a3b8'
+          });
+        }
+
+        // Road hazards (potholes, nails, cones)
+        for (let i = 0; i < hazards.length; i++) {
+          const h = hazards[i];
+          if (h.cooldown > 0) h.cooldown -= dt;
+          const hpPos = sampleRoad(ROADS[h.roadIdx], h.t);
+          const d = Math.hypot(player.x - hpPos.x, player.y - hpPos.y);
+          if (h.cooldown <= 0 && d < veh.radius + h.r - 2) {
+            h.cooldown = 4.0;
+            const lvlCfg = getLevelConfig(currentLevel);
+            if (h.type === 'nail') {
+              hp = Math.max(0, hp - Math.round(lvlCfg.hazardDamage * 0.7));
+              if (!issueType) triggerIssue('flat');
+              else addFloat(player.x, player.y - 26, 'သံချွန်စူး!', '#d97706');
+            } else if (h.type === 'pothole') {
+              hp = Math.max(0, hp - lvlCfg.hazardDamage);
+              playBump();
+              vibrate(40);
+              addFloat(player.x, player.y - 26, `ချိုင့်ခွက်! -${lvlCfg.hazardDamage}%`, '#d97706');
+              if (hp <= 0) triggerIssue('breakdown');
+              else if (!issueType && Math.random() < lvlCfg.flatChance) triggerIssue('flat');
+            } else if (h.type === 'cone') {
+              const coneDmg = Math.round(lvlCfg.hazardDamage * 1.15);
+              hp = Math.max(0, hp - coneDmg);
+              playBump();
+              vibrate(45);
+              addFloat(player.x, player.y - 26, `🚧 အတားအဆီး! -${coneDmg}%`, '#e11d48');
+              if (hp <= 0) triggerIssue('breakdown');
+            }
+          }
+        }
+
+        // Order timers & spawning
+        orderSpawnTimer -= dt;
+        if (orderSpawnTimer <= 0 && activeOrders.length < 5) {
+          spawnOrder();
+          orderSpawnTimer = 3.2;
+        }
+
+        for (let i = activeOrders.length - 1; i >= 0; i--) {
+          const o = activeOrders[i];
+          o.timer -= dt;
+          if (o.timer <= 0) {
+            activeOrders.splice(i, 1);
+            continue;
+          }
+
+          // Collect oil when close
+          if (cargo < cap) {
+            const pos = toScreen(o.rest);
+            const dist = Math.hypot(player.x - pos.x, player.y - pos.y);
+            if (dist < veh.radius + 32) {
+              const room = cap - cargo;
+              const rawTake = Math.min(o.liters, room);
+              const bonusTake = ch.bonusMul > 1 ? Math.round(rawTake * (ch.bonusMul - 1)) : 0;
+              const finalLiters = Math.min(room, rawTake + bonusTake);
+
+              cargo += finalLiters;
+              totalLiters += finalLiters;
+              totalStops += 1;
+              if (o.urgent) {
+                cash += 15000;
+              }
+
+              playCollect();
+              vibrate(30);
+              spawnBurst(pos.x, pos.y, o.urgent ? '#fb7185' : '#f59e0b', 14);
+              addFloat(pos.x, pos.y - 22, o.urgent ? `+${finalLiters}L အရေးပေါ်ဆု +15k!` : `+${finalLiters}L ဆီရပြီ!`, o.urgent ? '#e11d48' : '#b45309');
+
+              activeOrders.splice(i, 1);
+
+
+            }
+          }
+        }
+
+        // Unload at Recycling Depot
+        if (cargo > 0) {
+          const depPos = toScreen(DEPOT);
+          const dist = Math.hypot(player.x - depPos.x, player.y - depPos.y);
+          if (dist < veh.radius + 38) {
+            const rate = 2000; // 2,000 MMK per liter
+            const fullBonus = cargo >= cap ? Math.round(cargo * 450) : 0;
+            const earned = cargo * rate + fullBonus;
+            cash += earned;
+            wallet.credits += earned;
+            saveWallet();
+            renderWalletDisplays();
+            deliveredLiters += cargo;
+            playUnload();
+            vibrate([40, 30, 60]);
+            spawnBurst(depPos.x, depPos.y, '#10b981', 18);
+            const label = fullBonus > 0
+              ? `+${earned.toLocaleString('en-US')} ကျပ် (အပြည့်ဆု!)`
+              : `+${earned.toLocaleString('en-US')} ကျပ်`;
+            addFloat(depPos.x, depPos.y - 28, label, '#047857');
+            cargo = 0;
+            if (deliveredLiters >= getLevelConfig(currentLevel).goalLiters) {
+              updateHUD();
+              finishGame(true);
+              return;
+            }
+          }
+        }
+
+        // Particles & floats
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floats.length - 1; i >= 0; i--) {
+          const f = floats[i];
+          f.y -= 34 * dt;
+          f.life -= dt;
+          if (f.life <= 0) floats.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      // Pre-seeded realistic Yangon building blocks & trees
+      const CITY_BLOCKS = [];
+      for (let i = 0; i < 42; i++) {
+        const seed = (i * 73 + 19) % 997;
+        CITY_BLOCKS.push({
+          nx: 0.04 + ((seed * 13) % 90) / 100,
+          ny: 0.05 + ((seed * 29) % 74) / 100,
+          w: 18 + (seed % 26),
+          h: 14 + ((seed * 7) % 22),
+          color: i % 3 === 0 ? '#d8ccb8' : i % 3 === 1 ? '#e2d7c3' : '#cfc2ac',
+          roof: i % 4 === 0 ? '#b45309' : i % 4 === 1 ? '#475569' : i % 4 === 2 ? '#9a3412' : '#64748b'
+        });
+      }
+      const TREE_SPOTS = [];
+      for (let i = 0; i < 36; i++) {
+        const s = (i * 53 + 11) % 311;
+        TREE_SPOTS.push({
+          nx: 0.06 + ((s * 17) % 88) / 100,
+          ny: 0.06 + ((s * 23) % 76) / 100,
+          r: 6 + (s % 6)
+        });
+      }
+
+      // --- Draw Realistic Stylized Yangon Map ---
+      function drawMap() {
+        // Warm sunlit terrain base
+        const terrain = ctx.createLinearGradient(0, 0, 0, height);
+        terrain.addColorStop(0, '#e3dac3');
+        terrain.addColorStop(0.6, '#eae2ce');
+        terrain.addColorStop(1, '#dfd5be');
+        ctx.fillStyle = terrain;
+        ctx.fillRect(0, 0, width, height);
+
+        // Subtle urban block grid texture
+        ctx.strokeStyle = 'rgba(120, 108, 90, 0.10)';
+        ctx.lineWidth = 1;
+        const step = 46;
+        for (let gx = 0; gx < width; gx += step) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, height * 0.88); ctx.stroke();
+        }
+        for (let gy = 0; gy < height * 0.88; gy += step) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke();
+        }
+
+        // Building footprints with soft shadows
+        CITY_BLOCKS.forEach((b) => {
+          const p = toScreen(b);
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.10)';
+          ctx.fillRect(p.x - b.w / 2 + 3, p.y - b.h / 2 + 3, b.w, b.h);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(p.x - b.w / 2, p.y - b.h / 2, b.w, b.h);
+          ctx.fillStyle = b.roof;
+          ctx.globalAlpha = 0.22;
+          ctx.fillRect(p.x - b.w / 2 + 2, p.y - b.h / 2 + 2, b.w - 4, b.h - 4);
+          ctx.globalAlpha = 1;
+        });
+
+        // Yangon River with embankment & animated shimmer
+        ctx.fillStyle = '#c2b29a';
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.882);
+        ctx.quadraticCurveTo(width * 0.3, height * 0.832, width * 0.65, height * 0.872);
+        ctx.quadraticCurveTo(width * 0.85, height * 0.892, width, height * 0.852);
+        ctx.lineTo(width, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        const riverGrad = ctx.createLinearGradient(0, height * 0.84, 0, height);
+        riverGrad.addColorStop(0, '#38bdf8');
+        riverGrad.addColorStop(0.5, '#0284c7');
+        riverGrad.addColorStop(1, '#0369a1');
+        ctx.fillStyle = riverGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.89);
+        ctx.quadraticCurveTo(width * 0.3, height * 0.84, width * 0.65, height * 0.88);
+        ctx.quadraticCurveTo(width * 0.85, height * 0.9, width, height * 0.86);
+        ctx.lineTo(width, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // Moving water ripples
+        const waveShift = (performance.now() * 0.025) % 120;
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        for (let wx = -120; wx < width + 120; wx += 140) {
+          ctx.fillRect(wx + waveShift, height * 0.925, 42, 3);
+          ctx.fillRect(wx - waveShift * 0.7 + 60, height * 0.955, 32, 2.5);
+        }
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '700 12px "Myanmar Text", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ရန်ကုန်မြစ်', width * 0.5, height * 0.96);
+
+        // Parks & Lakes with depth gradient
+        const drawLake = (center, rx, ry, rot, label) => {
+          ctx.save();
+          ctx.translate(center.x, center.y);
+          ctx.rotate(rot);
+          ctx.fillStyle = '#65a37a';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx * 1.28, ry * 1.32, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#86cf9e';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx * 1.18, ry * 1.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          const lg = ctx.createRadialGradient(-rx * 0.2, -ry * 0.2, 4, 0, 0, rx);
+          lg.addColorStop(0, '#7dd3fc');
+          lg.addColorStop(1, '#0284c7');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#f0f9ff';
+          ctx.font = '700 11px "Myanmar Text", system-ui, sans-serif';
+          ctx.fillText(label, center.x, center.y + 4);
+        };
+
+        drawLake(toScreen(INYA_LAKE), width * 0.072, height * 0.06, -0.15, 'အင်းယားကန်');
+        drawLake(toScreen(KANDAWGYI), width * 0.056, height * 0.044, 0.2, 'ကန်တော်ကြီး');
+
+        // Multi-layer realistic asphalt roads with sidewalk curbs
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const traceRoad = (road) => {
+          ctx.beginPath();
+          road.forEach((pt, idx) => {
+            const p = toScreen(pt);
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+        };
+        // Sidewalk curb outer shadow
+        ROADS.forEach((road) => {
+          traceRoad(road);
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+          ctx.lineWidth = 31;
+          ctx.stroke();
+        });
+        // Concrete sidewalk
+        ROADS.forEach((road) => {
+          traceRoad(road);
+          ctx.strokeStyle = '#d6d3d1';
+          ctx.lineWidth = 28;
+          ctx.stroke();
+        });
+        // Deep asphalt roadbed
+        ROADS.forEach((road) => {
+          traceRoad(road);
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 21;
+          ctx.stroke();
+        });
+        // Subtle road center lane stripes
+        ROADS.forEach((road) => {
+          traceRoad(road);
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([11, 11]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+
+        // Subtle trees
+        TREE_SPOTS.forEach((tr) => {
+          const p = toScreen(tr);
+          ctx.fillStyle = 'rgba(20, 83, 45, 0.18)';
+          ctx.beginPath();
+          ctx.arc(p.x + 2, p.y + 2, tr.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#4d7c5c';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, tr.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#6ea07b';
+          ctx.beginPath();
+          ctx.arc(p.x - tr.r * 0.25, p.y - tr.r * 0.25, tr.r * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // GPS Guide Line from player to Depot (if full) or nearest active restaurant
+        if (gameState === 'playing') {
+          const cap = getCapacity();
+          let guideTarget = null;
+          let guideColor = 'rgba(217, 119, 6, 0.55)';
+          if (cargo >= cap) {
+            guideTarget = toScreen(DEPOT);
+            guideColor = 'rgba(5, 150, 105, 0.72)';
+          } else if (activeOrders.length > 0) {
+            let bestDist = Infinity;
+            activeOrders.forEach((o) => {
+              const op = toScreen(o.rest);
+              const d = Math.hypot(op.x - player.x, op.y - player.y);
+              if (d < bestDist) { bestDist = d; guideTarget = op; }
+            });
+          }
+          if (guideTarget) {
+            ctx.save();
+            ctx.strokeStyle = guideColor;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([7, 8]);
+            ctx.lineDashOffset = -(performance.now() * 0.03);
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y);
+            ctx.lineTo(guideTarget.x, guideTarget.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
+        }
+
+        // Pagoda Landmarks (Shwedagon & Sule)
+        drawPagoda(toScreen(SHWEDAGON), 'ရွှေတိဂုံ', 18);
+        drawPagoda(toScreen(SULE), 'ဆူးလေ', 12);
+
+        // Township labels subtle
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.55)';
+        ctx.font = '700 11px "Myanmar Text", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const labels = [
+          { t: 'လှည်းတန်း', ...ll(16.826, 96.128) },
+          { t: 'စမ်းချောင်း', ...ll(16.806, 96.130) },
+          { t: 'ရန်ကင်း', ...ll(16.835, 96.165) },
+          { t: 'တာမွေ', ...ll(16.803, 96.183) },
+          { t: 'သင်္ဃန်းကျွန်း', ...ll(16.832, 96.191) }
+        ];
+        labels.forEach((lb) => {
+          const p = toScreen(lb);
+          ctx.fillText(lb.t, p.x, p.y - 24);
+        });
+      }
+
+      function drawPagoda(pos, label, r) {
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.18)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Golden stupa
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#78350f';
+        ctx.font = '700 11px "Myanmar Text", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, 0, r + 18);
+        ctx.restore();
+      }
+
+      function drawDepot() {
+        const p = toScreen(DEPOT);
+        const cap = getCapacity();
+        const pulse = cargo >= cap ? 1 + Math.sin(performance.now() * 0.008) * 0.1 : 1;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(pulse, pulse);
+
+        ctx.fillStyle = cargo >= cap ? 'rgba(16, 185, 129, 0.28)' : 'rgba(16, 185, 129, 0.14)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 36, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#059669';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-22, -22, 44, 44, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '22px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('♻️', 0, 1);
+
+        ctx.fillStyle = '#065f46';
+        ctx.font = '700 11px "Myanmar Text", system-ui, sans-serif';
+        ctx.fillText(DEPOT.name, 0, 34);
+        ctx.restore();
+      }
+
+      function drawRestaurantsAndOrders() {
+        const orderMap = new Map(activeOrders.map((o) => [o.rest.id, o]));
+        RESTAURANTS.forEach((r) => {
+          const p = toScreen(r);
+          const order = orderMap.get(r.id);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+
+          if (order) {
+            // Glowing pulsing ring
+            const pulse = 1 + Math.sin(performance.now() * 0.007) * 0.14;
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 26 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Countdown arc
+            const frac = Math.max(0, order.timer / order.maxTimer);
+            ctx.strokeStyle = frac < 0.3 ? '#e11d48' : '#d97706';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(0, 0, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+            ctx.stroke();
+          }
+
+          // Restaurant dot
+          ctx.fillStyle = order ? '#fef3c7' : '#ffffff';
+          ctx.strokeStyle = order ? '#d97706' : '#64748b';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '15px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(order ? '🛢️' : '🍜', 0, 1);
+
+          // Badge for liters
+          if (order) {
+            ctx.fillStyle = order.urgent ? '#e11d48' : '#b45309';
+            ctx.beginPath();
+            ctx.roundRect(-22, -34, 44, 17, 8);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 11px system-ui, sans-serif';
+            ctx.fillText((order.urgent ? '🔥' : '') + order.liters + 'L', 0, -25);
+          }
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = (width < 520 ? '700 9.5px' : '700 10.5px') + ' "Myanmar Text", system-ui, sans-serif';
+          ctx.fillText(width < 420 ? r.area : r.name, 0, 25);
+
+          ctx.restore();
+        });
+      }
+
+      function drawHazards() {
+        for (let i = 0; i < hazards.length; i++) {
+          const h = hazards[i];
+          const p = sampleRoad(ROADS[h.roadIdx], h.t);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          if (h.type === 'pothole') {
+            ctx.fillStyle = '#334155';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, h.r, h.r * 0.72, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.ellipse(-2, -1, h.r * 0.55, h.r * 0.35, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (h.type === 'nail') {
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+            ctx.beginPath();
+            ctx.arc(0, 0, h.r + 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '15px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('📍', 0, 1);
+          } else {
+            ctx.font = '17px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🚧', 0, 1);
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawBuses() {
+        buses.forEach((b) => {
+          const pos = sampleRoad(ROADS[b.roadIdx], b.t);
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+          ctx.rotate(pos.angle + (b.dir < 0 ? Math.PI : 0));
+
+          // Shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.beginPath();
+          ctx.roundRect(-19, -9, 38, 22, 6);
+          ctx.fill();
+
+          // Yangon bus body
+          ctx.fillStyle = b.color;
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-20, -10, 40, 20, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          // Roof & windshield
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(10, -8, 6, 16);
+          ctx.fillStyle = 'rgba(255,255,255,0.68)';
+          ctx.fillRect(-14, -7, 20, 14);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-9, -4, 9, 8);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(19, -8, 2.5, 3.5);
+          ctx.fillRect(19, 4.5, 2.5, 3.5);
+          ctx.restore();
+        });
+      }
+
+      function drawPlayer() {
+        const ch = getChar();
+        const veh = getVehicle();
+        const cap = getCapacity();
+        const fillRatio = Math.min(1, cap > 0 ? cargo / cap : 0);
+
+        ctx.save();
+        ctx.translate(player.x, player.y);
+
+        // Directional arrow pointing to Depot when tank is full
+        if (cargo >= cap && gameState === 'playing') {
+          const dep = toScreen(DEPOT);
+          const a = Math.atan2(dep.y - player.y, dep.x - player.x);
+          ctx.save();
+          ctx.rotate(a);
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.moveTo(42, 0);
+          ctx.lineTo(30, -8);
+          ctx.lineTo(30, 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Vehicle body
+        ctx.save();
+        ctx.rotate(player.angle);
+
+        if (veh.id === 'truck') {
+          // Shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.beginPath();
+          ctx.roundRect(-23, -12, 46, 28, 7);
+          ctx.fill();
+
+          // Truck cargo bed
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-24, -13, 30, 26, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          // Oil barrels in bed fill visually
+          if (fillRatio > 0.05) {
+            ctx.fillStyle = '#f59e0b';
+            const barW = Math.max(4, Math.round(24 * fillRatio));
+            ctx.fillRect(-21, -9, barW, 8);
+            ctx.fillRect(-21, 1, barW, 8);
+          }
+
+          // Truck cab
+          ctx.fillStyle = '#f8fafc';
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(4, -12, 18, 24, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          // Windshield & Headlights
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(14, -9, 5, 18);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(21, -10, 3, 4);
+          ctx.fillRect(21, 6, 3, 4);
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.18)';
+          ctx.beginPath();
+          ctx.moveTo(24, -8); ctx.lineTo(44, -18); ctx.lineTo(44, 18); ctx.lineTo(24, 8);
+          ctx.closePath();
+          ctx.fill();
+        } else if (veh.id === 'pickup') {
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.beginPath(); ctx.roundRect(-24, -12, 48, 28, 7); ctx.fill();
+          ctx.fillStyle = '#0f766e';
+          ctx.beginPath(); ctx.roundRect(-24, -12, 26, 24, 4); ctx.fill();
+          if (fillRatio > 0.05) { ctx.fillStyle = '#f59e0b'; ctx.fillRect(-20, -8, Math.max(4, Math.round(18 * fillRatio)), 16); }
+          ctx.fillStyle = '#14b8a6';
+          ctx.beginPath(); ctx.roundRect(0, -12, 22, 24, 6); ctx.fill();
+          ctx.fillStyle = '#bae6fd'; ctx.fillRect(13, -9, 5, 18);
+        } else if (veh.id === 'suv') {
+          ctx.fillStyle = 'rgba(0,0,0,0.3)';
+          ctx.beginPath(); ctx.roundRect(-24, -13, 48, 28, 8); ctx.fill();
+          ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(-24, -13, 48, 26, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#93c5fd'; ctx.fillRect(-10, -10, 24, 20);
+          if (fillRatio > 0.05) { ctx.fillStyle = '#f59e0b'; ctx.fillRect(-21, -8, 8, 16); }
+        } else if (veh.id === 'supercar') {
+          ctx.fillStyle = 'rgba(0,0,0,0.34)';
+          ctx.beginPath(); ctx.roundRect(-25, -12, 50, 27, 10); ctx.fill();
+          ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(-25, -13, 50, 26, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(-22, -2, 44, 4);
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(-6, -9, 18, 18, 6); ctx.fill();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+          ctx.beginPath(); ctx.moveTo(25, -8); ctx.lineTo(56, -20); ctx.lineTo(56, 20); ctx.lineTo(25, 8); ctx.closePath(); ctx.fill();
+        } else if (veh.id === 'sport_moto') {
+          ctx.fillStyle = 'rgba(0,0,0,0.26)';
+          ctx.beginPath(); ctx.ellipse(0, 3, 21, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(-19, -3.5, 11, 7); ctx.fillRect(10, -3.5, 11, 7);
+          ctx.fillStyle = '#10b981'; ctx.strokeStyle = '#065f46'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.roundRect(-14, -7, 29, 14, 6); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(11, -11); ctx.lineTo(11, 11); ctx.stroke();
+        } else if (veh.id === 'sports') {
+          // Sleek Red/Gold Sports Car
+          ctx.fillStyle = 'rgba(0,0,0,0.32)';
+          ctx.beginPath();
+          ctx.roundRect(-24, -12, 48, 28, 10);
+          ctx.fill();
+
+          ctx.fillStyle = '#dc2626';
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-24, -13, 48, 26, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          // Dual racing stripes
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(-22, -3, 44, 2);
+          ctx.fillRect(-22, 1, 44, 2);
+
+          // Tinted canopy
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.roundRect(-6, -9, 18, 18, 6);
+          ctx.fill();
+
+          // Oil tank glow on trunk
+          if (fillRatio > 0.05) {
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(-20, -7, 10, 14);
+          }
+
+          // Headlight beams
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+          ctx.beginPath();
+          ctx.moveTo(24, -8); ctx.lineTo(52, -20); ctx.lineTo(52, 20); ctx.lineTo(24, 8);
+          ctx.closePath();
+          ctx.fill();
+        } else if (veh.id === 'moto') {
+          // Motorcycle
+          ctx.fillStyle = 'rgba(0,0,0,0.26)';
+          ctx.beginPath();
+          ctx.ellipse(0, 3, 20, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-19, -3.5, 11, 7);
+          ctx.fillRect(10, -3.5, 11, 7);
+
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#7c2d12';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-12, -6, 26, 12, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          // Handlebar & headlight
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(10, -11); ctx.lineTo(10, 11); ctx.stroke();
+
+          ctx.fillStyle = fillRatio > 0.05 ? '#f59e0b' : '#94a3b8';
+          ctx.fillRect(-20, -6, 9, 12);
+        } else if (veh.id === 'bmw_bike') {
+          // Sleek BMW Pro Bicycle (silver & blue)
+          ctx.fillStyle = 'rgba(0,0,0,0.24)';
+          ctx.beginPath();
+          ctx.ellipse(0, 3, 19, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-18, -2.5, 11, 5);
+          ctx.fillRect(8, -2.5, 11, 5);
+
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.stroke();
+
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke();
+
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(9, -11); ctx.lineTo(9, 11); ctx.stroke();
+
+          ctx.fillStyle = fillRatio > 0.05 ? '#f59e0b' : '#cbd5e1';
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-19, -7, 11, 14, 3);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Bicycle shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.24)';
+          ctx.beginPath();
+          ctx.ellipse(0, 3, 18, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Tires
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-17, -2.5, 10, 5);
+          ctx.fillRect(8, -2.5, 10, 5);
+
+          // Frame
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-12, 0);
+          ctx.lineTo(12, 0);
+          ctx.stroke();
+
+          // Handlebar
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(9, -10);
+          ctx.lineTo(9, 10);
+          ctx.stroke();
+
+          // Rear oil jerrycan rack
+          ctx.fillStyle = fillRatio > 0.05 ? '#f59e0b' : '#cbd5e1';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-18, -7, 11, 14, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Draw character head/badge sitting on top so all 4 characters clearly shine!
+        ctx.save();
+        ctx.translate(0, -4);
+        const eqOutfit = getEquippedOutfit();
+        ctx.fillStyle = eqOutfit && eqOutfit.color ? eqOutfit.color : ch.shirt;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, ch.id === 'tun' ? 12 : 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Skin top
+        ctx.fillStyle = ch.skin;
+        ctx.beginPath();
+        ctx.arc(0, -2, ch.id === 'tun' ? 8.5 : 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (ch.id === 'tun') {
+          // Hair bun topknot!
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(0, -11, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (ch.id === 'moo') {
+          // Tipsy rosy dots + wobble icon
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(-4, -1, 2, 0, Math.PI * 2);
+          ctx.arc(4, -1, 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (ch.id === 'aung') {
+          // Yellow headband
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-6, -6, 12, 2.5);
+        } else if (ch.id === 'kyaw') {
+          // Blue cap
+          ctx.fillStyle = '#1d4ed8';
+          ctx.beginPath();
+          ctx.arc(0, -5, 6, Math.PI, 0);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawEffects() {
+        particles.forEach((p) => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.font = '800 13px "Myanmar Text", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        floats.forEach((f) => {
+          ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(f.text, f.x + 1, f.y + 1);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      function render() {
+        drawMap();
+        drawDepot();
+        drawRestaurantsAndOrders();
+        drawHazards();
+        drawBuses();
+        drawPlayer();
+        drawEffects();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt);
+        render();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // --- Controls ---
+      startBtn.addEventListener('click', resetAndStart);
+      replayBtn.addEventListener('click', resetAndStart);
+      pauseBtn.addEventListener('click', togglePause);
+      resumeBtn.addEventListener('click', togglePause);
+
+      lvlPrevBtn.addEventListener('click', () => {
+        if (currentLevel > 1) {
+          currentLevel -= 1;
+          renderLevelPicker();
+        }
+      });
+      lvlNextBtn.addEventListener('click', () => {
+        if (currentLevel < TOTAL_LEVELS) {
+          currentLevel += 1;
+          renderLevelPicker();
+        }
+      });
+      nextLevelBtn.addEventListener('click', () => {
+        if (currentLevel < TOTAL_LEVELS) {
+          currentLevel += 1;
+        }
+        renderLevelPicker();
+        resetAndStart();
+      });
+
+      const showMenu = () => {
+        gameState = 'start';
+        pauseOverlay.classList.add('hidden');
+        resultOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden');
+        renderLevelPicker();
+      };
+      backMenuBtn.addEventListener('click', showMenu);
+      changeSetupBtn.addEventListener('click', showMenu);
+
+      muteBtn.addEventListener('click', () => {
+        ensureAudio();
+        isMuted = !isMuted;
+        muteBtn.textContent = isMuted ? '🔇' : '🔊';
+      });
+
+      repairBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        doRepairTap();
+      });
+
+      startShopBtn.addEventListener('click', () => openShop('start'));
+      hudShopBtn.addEventListener('click', () => openShop('playing'));
+      resultShopBtn.addEventListener('click', () => openShop('result'));
+      closeShopBtn.addEventListener('click', () => {
+        shopOverlay.classList.add('hidden');
+        if (prevOverlayBeforeShop === 'playing' && gameState === 'paused') {
+          togglePause();
+        } else if (prevOverlayBeforeShop === 'result') {
+          resultOverlay.classList.remove('hidden');
+        } else if (prevOverlayBeforeShop === 'start') {
+          startOverlay.classList.remove('hidden');
+        }
+      });
+      tabVehiclesBtn.addEventListener('click', () => { shopTab = 'vehicles'; renderShop(); });
+      tabOutfitsBtn.addEventListener('click', () => { shopTab = 'outfits'; renderShop(); });
+
+      hornBtn.addEventListener('click', () => {
+        playHorn();
+        const label = selectedVehicleId === 'bike' ? 'ကလင် ကလင်! 🚲' : 'ပိ! ပိ! 🚚';
+        addFloat(player.x, player.y - 30, label, '#0284c7');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.key] = true;
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+          e.preventDefault();
+        }
+        if (e.key === ' ' && gameState === 'playing') {
+          if (issueType) doRepairTap();
+          else playHorn();
+        }
+        if ((e.key === 'r' || e.key === 'R') && gameState === 'playing' && issueType) {
+          doRepairTap();
+        }
+        if ((e.key === 'p' || e.key === 'P') && (gameState === 'playing' || gameState === 'paused')) {
+          togglePause();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.key] = false;
+      });
+
+      // Click / touch steering on the map
+      function setPointer(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        targetPoint = {
+          x: clientX - rect.left,
+          y: clientY - rect.top
+        };
+      }
+
+      let pointerDown = false;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (gameState !== 'playing') return;
+        ensureAudio();
+        pointerDown = true;
+        setPointer(e.clientX, e.clientY);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!pointerDown || gameState !== 'playing') return;
+        setPointer(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointerup', () => {
+        pointerDown = false;
+      });
+
+      // Virtual Thumb Joystick handlers
+      let joyPointerId = null;
+      function updateJoystick(clientX, clientY) {
+        const rect = joystickZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.34;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyVec.x = dx / maxR;
+        joyVec.y = dy / maxR;
+        joyVec.active = true;
+        joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      }
+      function resetJoystick() {
+        joyPointerId = null;
+        joyVec.x = 0;
+        joyVec.y = 0;
+        joyVec.active = false;
+        joystickKnob.style.transform = 'translate(0px, 0px)';
+      }
+      joystickZone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ensureAudio();
+        joyPointerId = e.pointerId;
+        if (joystickZone.setPointerCapture) {
+          try { joystickZone.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        updateJoystick(e.clientX, e.clientY);
+      });
+      joystickZone.addEventListener('pointermove', (e) => {
+        if (joyPointerId !== e.pointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        updateJoystick(e.clientX, e.clientY);
+      });
+      joystickZone.addEventListener('pointerup', (e) => {
+        if (joyPointerId === e.pointerId) resetJoystick();
+      });
+      joystickZone.addEventListener('pointercancel', resetJoystick);
+
+      window.addEventListener('resize', resize);
+
+      window.addEventListener('load', () => {
+        renderWalletDisplays();
+        renderCharUI();
+        renderLevelPicker();
+        selectVehicle('truck');
+        resize();
+        initBuses();
+        initHazards();
+        spawnOrder();
+        spawnOrder();
+        const dep = toScreen(DEPOT);
+        player.x = dep.x - 40;
+        player.y = dep.y + 10;
+        updateHUD();
+        if (rafId) cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
